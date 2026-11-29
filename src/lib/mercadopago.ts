@@ -1,6 +1,7 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { IS_PRODUCTION } from "@/lib/store/kv";
+import type { CartaoConfig, CartaoPagamento } from "@/lib/cartao";
 
 /**
  * Mercado Pago (Pix) pela API REST — SÓ NO SERVIDOR.
@@ -41,6 +42,149 @@ export const MP_SIMULATED = !TOKEN && !IS_PRODUCTION;
  */
 export const CAN_SIMULATE_PAYMENT = !IS_PRODUCTION && (MP_SIMULATED || TOKEN.startsWith("TEST-"));
 
+/**
+ * Pix simulado com credencial de TESTE fora de produção: o Pix do modo teste
+ * do Mercado Pago dá "500 internal_error" (ver LANCAMENTO.md). Assim o preview
+ * pode ter a credencial de teste (pro cartão) sem quebrar o Pix.
+ */
+const PIX_SIMULATED = MP_SIMULATED || (!IS_PRODUCTION && TOKEN.startsWith("TEST-"));
+
+/**
+ * Cartão de crédito no checkout (docs/CARTAO-CREDITO.md):
+ * - `CARTAO_CREDITO=1` liga (desligado = checkout só com Pix, como sempre).
+ * - `MERCADOPAGO_PUBLIC_KEY`: chave pública (a do mesmo modo do token:
+ *   TEST-… com TEST-…, APP_USR-… com APP_USR-…). Sem ela, fora de produção,
+ *   aparece um formulário de teste simulado.
+ * - `CARTAO_PARCELAS_MAX`: até quantas parcelas (padrão 3).
+ */
+export function cartaoConfig(): CartaoConfig {
+  const publicKey = process.env.MERCADOPAGO_PUBLIC_KEY?.trim() || "";
+  const ligado = process.env.CARTAO_CREDITO?.trim() === "1";
+  // Produção: só com chave pública e token de produção (nunca o simulado).
+  const pronto = IS_PRODUCTION ? Boolean(publicKey && TOKEN.startsWith("APP_USR-")) : true;
+  return {
+    ativo: ligado && pronto,
+    publicKey,
+    maxParcelas: Math.min(12, Math.max(1, Number(process.env.CARTAO_PARCELAS_MAX) || 3)),
+  };
+}
+
+/** Resultado de uma cobrança no cartão. */
+export type CardPayment = {
+  id: string;
+  status: string;
+  statusDetail: string;
+  installments: number;
+  brand: string | null;
+  lastFour: string | null;
+  simulated: boolean;
+};
+
+/**
+ * Cobra no cartão (POST /v1/payments com o token do formulário). Mesma
+ * `idempotencyKey` = mesma cobrança: reenvio nunca cobra 2 vezes.
+ * Sem token fora de produção: SIMULADO pelo "token" do formulário de teste
+ * (sim-APRO aprova, sim-CONT fica em análise, sim-FUND sem limite, outros
+ * recusam) — mesmas palavras dos cartões de teste do Mercado Pago.
+ */
+export async function createCardPayment(input: {
+  orderId: string;
+  amountCents: number;
+  email: string;
+  name: string;
+  cpf: string;
+  card: CartaoPagamento;
+  idempotencyKey: string;
+}): Promise<CardPayment> {
+  if (!TOKEN || input.card.token.startsWith("sim-")) {
+    if (IS_PRODUCTION || TOKEN) {
+      // Token de teste simulado com credencial real configurada: recusa.
+      if (TOKEN)
+        throw new Error("Cartão de teste simulado não vale com credencial do Mercado Pago");
+      throw new PaymentUnavailableError();
+    }
+    const outcome = input.card.token.slice(4).toUpperCase();
+    const [status, statusDetail] =
+      outcome === "APRO"
+        ? ["approved", "accredited"]
+        : outcome === "CONT"
+          ? ["in_process", "pending_contingency"]
+          : outcome === "FUND"
+            ? ["rejected", "cc_rejected_insufficient_amount"]
+            : outcome === "SECU"
+              ? ["rejected", "cc_rejected_bad_filled_security_code"]
+              : ["rejected", "cc_rejected_other_reason"];
+    return {
+      id: `simc-${input.orderId}`,
+      status,
+      statusDetail,
+      installments: input.card.installments,
+      brand: input.card.paymentMethodId || "visa",
+      lastFour: "4242",
+      simulated: true,
+    };
+  }
+
+  const [firstName, ...rest] = input.name.trim().split(/\s+/);
+  const response = await fetch(`${API}/v1/payments`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${TOKEN}`,
+      "Content-Type": "application/json",
+      "X-Idempotency-Key": input.idempotencyKey,
+      // Impressão digital do aparelho (MercadoPago.js): ajuda a aprovar.
+      ...(input.card.deviceId ? { "X-meli-session-id": input.card.deviceId } : {}),
+    },
+    body: JSON.stringify({
+      transaction_amount: input.amountCents / 100,
+      token: input.card.token,
+      installments: input.card.installments,
+      payment_method_id: input.card.paymentMethodId,
+      ...(input.card.issuerId ? { issuer_id: Number(input.card.issuerId) } : {}),
+      description: `Fernandito — pedido #${input.orderId}`,
+      external_reference: input.orderId,
+      // Nome que aparece na fatura do cartão.
+      statement_descriptor: "FERNANDITO",
+      // false: deixa o Mercado Pago pôr em análise em vez de recusar na hora
+      // (aprova mais; o pedido espera a resposta).
+      binary_mode: false,
+      payer: {
+        email: input.email,
+        first_name: firstName,
+        last_name: rest.join(" "),
+        identification: { type: "CPF", number: input.cpf },
+      },
+      additional_info: {
+        items: [
+          {
+            id: input.orderId,
+            title: "Fernandito",
+            quantity: 1,
+            unit_price: input.amountCents / 100,
+          },
+        ],
+      },
+    }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(40000),
+  });
+  const data = (await response.json().catch(() => null)) as MpPaymentResponse | null;
+  if (!data?.id) {
+    throw new Error(`Mercado Pago ${response.status}: ${data?.message ?? "sem detalhes"}`);
+  }
+  return {
+    id: String(data.id),
+    status: data.status ?? "",
+    statusDetail: data.status_detail ?? "",
+    installments: data.installments ?? input.card.installments,
+    brand: data.payment_method_id ?? input.card.paymentMethodId ?? null,
+    lastFour: data.card?.last_four_digits ?? null,
+    // Credencial de TESTE: pedido de teste (nunca vai pro Bling, sem nota,
+    // sem e-mail, fora do faturado), mesmo com o Bling ligado no preview.
+    simulated: TOKEN.startsWith("TEST-"),
+  };
+}
+
 export class PaymentUnavailableError extends Error {
   constructor() {
     super("Mercado Pago não configurado (MERCADOPAGO_ACCESS_TOKEN)");
@@ -70,8 +214,8 @@ export async function createPixPayment(input: {
 }): Promise<PixPayment> {
   const expiresAt = new Date(Date.now() + PIX_EXPIRATION_MINUTES * 60 * 1000);
 
-  if (!TOKEN) {
-    if (!MP_SIMULATED) throw new PaymentUnavailableError();
+  if (!TOKEN || PIX_SIMULATED) {
+    if (!MP_SIMULATED && !PIX_SIMULATED) throw new PaymentUnavailableError();
     return {
       id: `sim-${input.orderId}`,
       status: "pending",
@@ -125,6 +269,11 @@ export async function createPixPayment(input: {
 type MpPaymentResponse = {
   id?: number | string;
   status?: string;
+  status_detail?: string;
+  installments?: number;
+  payment_method_id?: string;
+  payment_type_id?: string;
+  card?: { last_four_digits?: string };
   transaction_amount?: number;
   external_reference?: string;
   date_of_expiration?: string;
@@ -222,6 +371,7 @@ async function getOrderPayment(orderId: string) {
   return {
     id: String(data.id),
     status: paid ? "approved" : (data.status ?? ""),
+    statusDetail: "",
     amount: Number(data.total_paid_amount ?? payment?.paid_amount ?? data.total_amount ?? 0),
     externalReference: data.external_reference ?? "",
   };
@@ -241,6 +391,7 @@ export async function getPayment(paymentId: string) {
   return {
     id: String(data.id),
     status: data.status ?? "",
+    statusDetail: data.status_detail ?? "",
     amount: data.transaction_amount ?? 0,
     externalReference: data.external_reference ?? "",
   };

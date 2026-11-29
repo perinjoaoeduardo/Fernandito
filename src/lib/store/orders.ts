@@ -60,6 +60,14 @@ export type StoredOrder = {
   especial?: boolean;
   /** Pago (ou a pagar) direto na chave Pix da conta — plano B. */
   manualPix?: boolean;
+  /** Pago com cartão de crédito (sem isso: Pix). Ver src/lib/cartao.ts. */
+  card?: CardInfo;
+  /**
+   * Dinheiro voltou pro cliente DEPOIS de pago (Pix ou cartão): devolução
+   * feita no Mercado Pago (`refunded`) ou contestação no banco
+   * (`charged_back`). Só marca e avisa; o pacote pode já ter saído.
+   */
+  estorno?: { tipo: "refunded" | "charged_back"; at: string };
   /** Pedido de teste desfeito (`/api/loja/confirmar&acao=estornar`). */
   refundedAt?: string;
   /** `true` = Pix simulado (sem Mercado Pago, só fora de produção). */
@@ -76,6 +84,21 @@ export type StoredOrder = {
     /** Último erro ao enviar (fica na fila e tenta de novo). */
     error: string | null;
   };
+};
+
+/**
+ * Pagamento com cartão (Mercado Pago). `status` é o do Mercado Pago:
+ * approved (aprovado), in_process/pending (em análise), rejected (recusado),
+ * refunded (devolvido), charged_back (contestação do cliente no banco).
+ */
+export type CardInfo = {
+  status: string;
+  /** Motivo do Mercado Pago (ex.: cc_rejected_insufficient_amount). */
+  statusDetail: string;
+  installments: number;
+  /** Bandeira (visa, master, elo…). */
+  brand: string | null;
+  lastFour: string | null;
 };
 
 // Pedido fica guardado 1 ano (o pago vai pro Bling no Prompt #3).
@@ -162,6 +185,14 @@ export function publicOrder(order: StoredOrder) {
       uf: order.address.uf,
     },
     pix: order.pix,
+    card: order.card
+      ? {
+          status: order.card.status,
+          installments: order.card.installments,
+          brand: order.card.brand,
+          lastFour: order.card.lastFour,
+        }
+      : null,
     manualPix: order.manualPix ?? false,
     createdAt: order.createdAt,
     paidAt: order.paidAt,

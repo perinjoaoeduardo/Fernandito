@@ -257,8 +257,25 @@ const byHand = (f: Fulfillment) => f.stage === "local-delivered";
 /** A partir daqui, brinde/venda por fora (só a nota) entra como "Entregar em mãos". */
 const ENTREGA_FORA_DESDE = "2026-11-25T03:00:00.000Z";
 
+/** " · Pix" / " · Cartão 3x" (só pedidos do site). */
+function forma(o: StoredOrder) {
+  if (o.origem) return "";
+  if (o.card) return ` · Cartão ${o.card.installments > 1 ? `${o.card.installments}x` : "à vista"}`;
+  return o.manualPix ? " · Pix manual" : " · Pix";
+}
+
 function status(o: StoredOrder, f: Fulfillment | null): St {
   if (o.refundedAt) return { label: "Estornado", tone: "muted", icon: Undo2 };
+  // Dinheiro voltou pro cliente depois de pago (devolução ou contestação).
+  if (o.estorno)
+    return {
+      label: o.estorno.tipo === "charged_back" ? "Contestação no banco" : "Pagamento devolvido",
+      tone: "fail",
+      icon: TriangleAlert,
+    };
+  // Cartão em análise no Mercado Pago (latas separadas, ainda não pago).
+  if (o.status === "pending" && o.card)
+    return { label: "Cartão em análise", tone: "hold", icon: Clock };
   if (o.status === "manual")
     return { label: "Pix manual: conferir", tone: "fail", icon: TriangleAlert };
   if (o.status !== "paid") return { label: "Aguardando Pix", tone: "muted", icon: Clock };
@@ -428,7 +445,11 @@ export default async function PainelPage(props: PageProps<"/painel">) {
     listLeads().catch(() => []),
   ]);
   const orders = ordersRaw
-    .filter((o): o is StoredOrder => Boolean(o) && (o!.status === "paid" || o!.status === "manual"))
+    .filter(
+      (o): o is StoredOrder =>
+        Boolean(o) &&
+        (o!.status === "paid" || o!.status === "manual" || (o!.status === "pending" && !!o!.card)),
+    )
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const fulfillments = await getFulfillments(orders.map((o) => o.id));
   // Envios fora do site (bonificação / venda manual) entram na mesma lista,
@@ -946,7 +967,11 @@ export default async function PainelPage(props: PageProps<"/painel">) {
       {o.status === "paid" && !o.bling?.orderId && o.bling?.error && (
         <p className="text-lk-fail text-xs">Não entrou no Bling: {o.bling.error}</p>
       )}
-      {o.simulated && <p className="text-lk-ink3 text-xs">Pedido de teste (Pix simulado)</p>}
+      {o.simulated && (
+        <p className="text-lk-ink3 text-xs">
+          {o.card ? "Pedido de teste (cartão simulado)" : "Pedido de teste (Pix simulado)"}
+        </p>
+      )}
       {f?.label.meId && (f.stage === "ready" || f.stage === "posted") && (
         <p className="text-lk-ink3 text-xs">
           Melhor Envio: {ME_STATUS[f.label.status ?? ""] ?? f.label.status ?? "—"}
@@ -1243,7 +1268,10 @@ export default async function PainelPage(props: PageProps<"/painel">) {
                         ) : (
                           <p className="font-medium">{brl(r.order.totalCents)}</p>
                         )}
-                        <p className="text-lk-muted text-xs">{carrierOf(r)}</p>
+                        <p className="text-lk-muted text-xs">
+                          {carrierOf(r)}
+                          {forma(r.order)}
+                        </p>
                       </td>
                       <td className={`${TD} text-lk-muted`}>{when(r.order.paidAt)}</td>
                       <td className={TD}>{estado(r)}</td>
@@ -1270,7 +1298,9 @@ export default async function PainelPage(props: PageProps<"/painel">) {
                     ) : (
                       <span className="text-lk-ink font-medium">{brl(r.order.totalCents)}</span>
                     )}{" "}
-                    · {carrierOf(r)} · pago {when(r.order.paidAt)}
+                    · {carrierOf(r)}
+                    {forma(r.order)} ·{" "}
+                    {r.order.paidAt ? `pago ${when(r.order.paidAt)}` : "não pago"}
                   </p>
                   {estado(r)}
                   {acoes(r)}

@@ -6,9 +6,10 @@ import { CAN_SIMULATE_PAYMENT } from "@/lib/mercadopago";
 import { refreshOrder } from "@/lib/store/checkout";
 import { getOrder, publicOrder } from "@/lib/store/orders";
 import { PixPayment } from "@/components/checkout/PixPayment";
+import { CartaoStatus } from "@/components/checkout/CartaoStatus";
 
 export const metadata: Metadata = {
-  title: "Pagamento Pix",
+  title: "Pagamento",
   robots: { index: false, follow: false },
 };
 
@@ -28,11 +29,15 @@ export default async function PedidoPage(props: PageProps<"/pedido/[id]">) {
       className="bg-fernandito-verde-medio text-fernandito-off-white min-h-svh [color-scheme:light]"
     >
       <div className="mx-auto max-w-6xl px-6 pt-[calc(8rem+var(--announcement-h))] pb-24 sm:px-10">
-        <PixPayment
-          order={publicOrder(order)}
-          simulated={order.simulated}
-          canSimulate={CAN_SIMULATE_PAYMENT}
-        />
+        {order.card ? (
+          <CartaoStatus order={publicOrder(order)} canSimulate={CAN_SIMULATE_PAYMENT} />
+        ) : (
+          <PixPayment
+            order={publicOrder(order)}
+            simulated={order.simulated}
+            canSimulate={CAN_SIMULATE_PAYMENT}
+          />
+        )}
       </div>
     </main>
   );

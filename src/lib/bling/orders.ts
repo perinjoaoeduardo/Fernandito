@@ -325,6 +325,40 @@ async function pixPaymentMethodId() {
 }
 
 /**
+ * Forma de pagamento "Cartão de crédito" do Bling (variável
+ * `BLING_FORMA_CARTAO_ID` ou a primeira do tipo 3 = cartão de crédito na
+ * tabela da NF-e). Não tem → erro claro (o pedido fica na fila e tenta de novo).
+ */
+async function cardPaymentMethodId() {
+  const fixed = Number(process.env.BLING_FORMA_CARTAO_ID) || 0;
+  if (fixed) return fixed;
+  const cached = await kvGet("bling:forma-cartao");
+  if (cached) return Number(cached);
+  const page = await bling<Page<{ id: number; descricao: string; tipoPagamento: number }>>(
+    "/formas-pagamentos?limite=100",
+  );
+  const card =
+    page.data.find((f) => f.tipoPagamento === 3) ??
+    page.data.find((f) => /cr[eé]dito/i.test(f.descricao));
+  if (!card)
+    throw new Error(
+      "Nenhuma forma de pagamento Cartão de crédito no Bling (criar ou definir BLING_FORMA_CARTAO_ID)",
+    );
+  await kvSet("bling:forma-cartao", String(card.id), 60 * 60 * 24);
+  return card.id;
+}
+
+/** "Pix Mercado Pago 123" / "Cartão de crédito Mercado Pago 123 · 3x" */
+function pagamentoTexto(order: StoredOrder) {
+  if (order.manualPix) return "Pix MANUAL direto na conta (Mercado Pago fora)";
+  if (order.card)
+    return `Cartão de crédito Mercado Pago ${order.mpPaymentId ?? ""} · ${order.card.installments}x${
+      order.card.brand ? ` ${order.card.brand}` : ""
+    }`;
+  return `Pix Mercado Pago ${order.mpPaymentId ?? ""}`.trim();
+}
+
+/**
  * Natureza "Venda de produção a não contribuinte - Consumidor final"
  * (variável ou procurada pelo nome; cache de 1 dia). Não achou → null e o
  * pedido vai sem natureza, aí o Bling usa a padrão de venda — que hoje é
@@ -360,7 +394,7 @@ async function createSalesOrder(order: StoredOrder) {
   const [contactId, ids, formaPagamento, servicoPoa, natureza] = await Promise.all([
     findOrCreateContact(order),
     productIds(order.items.map((i) => i.sku)),
-    pixPaymentMethodId(),
+    order.card ? cardPaymentMethodId() : pixPaymentMethodId(),
     local
       ? poaLogisticsService().catch((error: Error) => {
           console.error("[bling] logística POA:", error.message);
@@ -413,9 +447,7 @@ async function createSalesOrder(order: StoredOrder) {
           dataVencimento: date,
           valor: reais(order.totalCents),
           formaPagamento: { id: formaPagamento },
-          observacoes: order.manualPix
-            ? "Pix MANUAL direto na conta (Mercado Pago fora)"
-            : `Pix Mercado Pago ${order.mpPaymentId ?? ""}`.trim(),
+          observacoes: pagamentoTexto(order),
         },
       ],
       observacoes:
@@ -425,7 +457,7 @@ async function createSalesOrder(order: StoredOrder) {
       // podem ir pra nota fiscal, e um recado de presente não deve aparecer lá.
       observacoesInternas:
         (order.note ? `RECADO DO CLIENTE: ${order.note}\n\n` : "") +
-        `Site #${order.id} · ${order.manualPix ? "Pix MANUAL na conta" : `Pix MP ${order.mpPaymentId ?? "-"}`} · pago em ${order.paidAt ?? "-"} · ` +
+        `Site #${order.id} · ${pagamentoTexto(order)} · pago em ${order.paidAt ?? "-"} · ` +
         `frete ${shipping.id} (${shipping.source})` +
         (order.cupom
           ? ` · CUPOM ${order.cupom}: frete grátis (custaria R$ ${reais(

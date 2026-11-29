@@ -10,7 +10,8 @@ import {
   tableShipping,
   type ShippingOption,
 } from "@/lib/shipping";
-import { createPixPayment, getPayment } from "@/lib/mercadopago";
+import { cartaoConfig, createCardPayment, createPixPayment, getPayment } from "@/lib/mercadopago";
+import { EM_ANALISE, motivoRecusa, type CartaoPagamento } from "@/lib/cartao";
 import { kvDel, kvGet, kvSAdd, kvSMembers, kvSRem, kvSetNX } from "@/lib/store/kv";
 import {
   getOrder,
@@ -126,14 +127,15 @@ export async function priceOrder(input: Order) {
 }
 
 /**
- * Cria o pedido ("pending") e o Pix dele. Mesma `idempotencyKey` (reenvio,
- * clique duplo) → devolve o MESMO pedido, sem gerar outro Pix.
+ * Abre o pedido ("pending"), igual pra Pix e cartão: confere preço e
+ * estoque, trava a `idempotencyKey` e reserva as unidades. Mesma chave de
+ * novo (reenvio, clique duplo) → devolve `existing` (o pedido já criado).
  */
-export async function createPixOrder(
+async function openOrder(
   input: Order,
   idempotencyKey: string,
-  options: { especial?: boolean } = {},
-): Promise<StoredOrder> {
+  options: { especial?: boolean },
+): Promise<{ existing: StoredOrder | null; order: StoredOrder; idemKey: string }> {
   const priced = await priceOrder(input);
   // Link especial (src/lib/especial.ts): só conta se o pedido tem o kit.
   const especial =
@@ -165,9 +167,9 @@ export async function createPixOrder(
   if (!(await kvSetNX(idemKey, id, 60 * 60))) {
     const existingId = await kvGet(idemKey);
     const existing = existingId ? await getOrder(existingId) : null;
-    if (existing?.pix) return existing;
+    if (existing?.pix || existing?.card) return { existing, order: existing, idemKey };
     throw new CheckoutError(
-      "Teu Pix ainda está sendo gerado. Tenta de novo em instantes.",
+      "Teu pagamento ainda está sendo processado. Tenta de novo em instantes.",
       409,
       "busy",
     );
@@ -222,6 +224,25 @@ export async function createPixOrder(
   // Índice de todos os pedidos: é dele que sai a planilha de pedidos
   // (/api/loja/pedidos), o registro que não depende do Bling.
   await kvSAdd(ALL_SET, id);
+  return { existing: null, order, idemKey };
+}
+
+/**
+ * Cria o pedido ("pending") e o Pix dele. Mesma `idempotencyKey` (reenvio,
+ * clique duplo) → devolve o MESMO pedido, sem gerar outro Pix.
+ */
+export async function createPixOrder(
+  input: Order,
+  idempotencyKey: string,
+  options: { especial?: boolean } = {},
+): Promise<StoredOrder> {
+  const opened = await openOrder(input, idempotencyKey, options);
+  if (opened.existing) {
+    if (opened.existing.pix) return opened.existing;
+    throw new CheckoutError("Esse pedido já foi pago com cartão.", 409, "busy");
+  }
+  const { order, idemKey } = opened;
+  const id = order.id;
 
   try {
     const request = {
@@ -295,6 +316,102 @@ export async function createPixOrder(
   return order;
 }
 
+/**
+ * Cria o pedido e cobra no CARTÃO (docs/CARTAO-CREDITO.md). Três saídas:
+ * - aprovado → pago na hora (mesmo caminho do Pix pago: Bling, nota, etiqueta);
+ * - em análise → pedido "pending" com o cartão em análise; o webhook (ou a
+ *   conferência em segundo plano) aprova ou cancela depois;
+ * - recusado → pedido cancelado, unidades devolvidas e erro com o motivo
+ *   (a pessoa tenta outro cartão ou Pix, com chave nova).
+ */
+export async function createCardOrder(
+  input: Order,
+  card: CartaoPagamento,
+  idempotencyKey: string,
+  options: { especial?: boolean } = {},
+): Promise<StoredOrder> {
+  const config = cartaoConfig();
+  if (!config.ativo) throw new CheckoutError("Pagamento com cartão indisponível.", 404, "invalid");
+  if (card.installments < 1 || card.installments > config.maxParcelas)
+    throw new CheckoutError(`Dá pra parcelar em até ${config.maxParcelas}x.`, 400, "installments");
+
+  const opened = await openOrder(input, idempotencyKey, options);
+  if (opened.existing) {
+    if (opened.existing.card) return opened.existing;
+    throw new CheckoutError("Esse pedido já tem um Pix gerado.", 409, "busy");
+  }
+  const { order, idemKey } = opened;
+  const id = order.id;
+  // Marca como cartão ANTES de cobrar: se a função cair no meio, o reenvio
+  // com a mesma chave acha o pedido (e a cobrança usa a mesma chave no
+  // Mercado Pago, que nunca cobra 2 vezes).
+  order.card = {
+    status: "processing",
+    statusDetail: "",
+    installments: card.installments,
+    brand: card.paymentMethodId || null,
+    lastFour: null,
+  };
+  await saveOrder(order);
+
+  let payment;
+  try {
+    payment = await createCardPayment({
+      orderId: id,
+      amountCents: order.totalCents,
+      email: order.customer.email.trim().toLowerCase(),
+      name: order.customer.name,
+      cpf: order.customer.cpf,
+      card,
+      idempotencyKey: `card-${id}`,
+    });
+  } catch (error) {
+    order.status = "cancelled";
+    order.card = { ...order.card, status: "error", statusDetail: (error as Error).message };
+    await saveOrder(order);
+    await kvDel(idemKey).catch(() => {});
+    await releaseStock(id).catch(() => {});
+    console.error(`[pedido ${id}] cartão falhou:`, (error as Error).message);
+    throw new CheckoutError(
+      "Não deu pra processar o cartão agora. Tenta de novo em instantes ou paga com Pix.",
+      502,
+      "card_error",
+    );
+  }
+
+  order.mpPaymentId = payment.id;
+  order.simulated = payment.simulated;
+  order.card = {
+    status: payment.status,
+    statusDetail: payment.statusDetail,
+    installments: payment.installments,
+    brand: payment.brand,
+    lastFour: payment.lastFour,
+  };
+  console.info(
+    `[pedido ${id}] cartão ${payment.status} (${payment.statusDetail}) · ${order.totalCents} centavos · ` +
+      `${payment.installments}x · ${maskEmail(order.customer.email)}` +
+      (payment.simulated ? " · CARTÃO SIMULADO" : ` · mp ${payment.id}`),
+  );
+
+  if (payment.status === "approved") {
+    await saveOrder(order);
+    return (await markPaid(id)) ?? order;
+  }
+  if (EM_ANALISE.includes(payment.status)) {
+    await saveOrder(order);
+    // Conferido em segundo plano até aprovar ou recusar (como o Pix aberto).
+    if (!order.simulated) await kvSAdd(OPEN_SET, id);
+    return order;
+  }
+  // Recusado (ou qualquer outro status): cancela e devolve as unidades.
+  order.status = "cancelled";
+  await saveOrder(order);
+  await kvDel(idemKey).catch(() => {});
+  await releaseStock(id).catch(() => {});
+  throw new CheckoutError(motivoRecusa(payment.statusDetail), 402, "card_rejected");
+}
+
 // Pedidos com Pix gerado e ainda sem confirmação de pagamento.
 const OPEN_SET = "orders:open";
 // Todos os pedidos já criados (pra planilha).
@@ -336,7 +453,10 @@ export async function markPaid(orderId: string) {
   );
 
   const order = (await getOrder(orderId)) ?? before;
-  if (first) {
+  // Cartão que estava em análise (ou "simular pagamento"): agora aprovado.
+  if (order.card && order.card.status !== "approved")
+    order.card = { ...order.card, status: "approved" };
+  if (first || order.card?.status !== before.card?.status) {
     await saveOrder(order);
     console.info(`[pedido ${order.id}] PAGO · ${order.totalCents} centavos`);
   }
@@ -376,6 +496,44 @@ export async function syncPayment(paymentId: string) {
       );
     return null;
   }
+  // Dinheiro voltou pro cliente depois de pago: devolução (refunded) ou
+  // contestação no banco (charged_back, o "chargeback"). Não desfaz nada
+  // sozinho (o pacote pode já ter saído): marca e avisa no painel.
+  if (
+    (payment.status === "refunded" || payment.status === "charged_back") &&
+    order.status === "paid"
+  ) {
+    if (!order.estorno && !order.refundedAt) {
+      const label =
+        payment.status === "charged_back" ? "CONTESTAÇÃO no banco (chargeback)" : "devolvido";
+      await raiseAlert(
+        order.id,
+        `pagamento ${label} — conferir no Mercado Pago (o pacote já pode ter saído)`,
+      );
+      order.estorno = { tipo: payment.status, at: new Date().toISOString() };
+      if (order.card)
+        order.card = { ...order.card, status: payment.status, statusDetail: payment.statusDetail };
+      await saveOrder(order);
+    }
+    return order;
+  }
+  // Cartão que estava em análise e foi recusado/cancelado: cancela o pedido
+  // e devolve as unidades.
+  if (
+    order.card &&
+    order.status === "pending" &&
+    (payment.status === "rejected" || payment.status === "cancelled")
+  ) {
+    order.status = "cancelled";
+    order.card = { ...order.card, status: payment.status, statusDetail: payment.statusDetail };
+    await saveOrder(order);
+    await releaseStock(order.id).catch(() => {});
+    await kvSRem(OPEN_SET, order.id);
+    console.info(
+      `[pedido ${order.id}] cartão em análise → ${payment.status} (${payment.statusDetail})`,
+    );
+    return order;
+  }
   if (payment.status === "approved") {
     if (Math.round(payment.amount * 100) !== order.totalCents) {
       await raiseAlert(
@@ -396,15 +554,17 @@ const MP_CHECK_INTERVAL_MS = 8000;
 
 /** Status atual do pedido, conferindo no Mercado Pago quando faz sentido. */
 export async function refreshOrder(order: StoredOrder): Promise<StoredOrder> {
-  if (order.status !== "pending" || !order.pix) return order;
-  const expired = Date.now() > new Date(order.pix.expiresAt).getTime();
+  if (order.status !== "pending" || (!order.pix && !order.card)) return order;
+  // Cartão em análise não vence: espera a resposta do Mercado Pago.
+  const expired = order.pix ? Date.now() > new Date(order.pix.expiresAt).getTime() : false;
   const due =
     !order.mpCheckedAt || Date.now() - new Date(order.mpCheckedAt).getTime() > MP_CHECK_INTERVAL_MS;
 
   if (!order.simulated && order.mpPaymentId && (due || expired)) {
     try {
       const updated = await syncPayment(order.mpPaymentId);
-      if (updated?.status === "paid") return updated;
+      // Pago, ou cartão recusado depois da análise: já veio regravado.
+      if (updated && updated.status !== "pending") return updated;
     } catch (error) {
       // Não conseguiu conferir: NÃO marca como expirado (pode ter pago no
       // último minuto). A próxima consulta tenta de novo.
@@ -453,6 +613,12 @@ export async function reconcileOpenOrders() {
         continue;
       }
       const synced = (await syncPayment(order.mpPaymentId)) ?? order;
+      // Cartão recusado depois da análise: já cancelado e devolvido.
+      if (synced.status === "cancelled") {
+        await kvSRem(OPEN_SET, id);
+        results.push({ id, status: synced.status });
+        continue;
+      }
       const old = Date.now() - new Date(order.createdAt).getTime() > OPEN_WATCH_MS;
       // Pix vencido (+5 min de folga) e ninguém com a tela aberta: devolve o
       // kit pro estoque já. Continua sendo conferido até as 48h; se pagar

@@ -1,4 +1,5 @@
 import "server-only";
+import { cartaoResumo } from "@/lib/cartao";
 import { EMAIL_SEAL_PNG } from "@/lib/email-assets";
 import { formatBRL } from "@/lib/money";
 import type { StoredOrder } from "@/lib/store/orders";
@@ -237,7 +238,7 @@ export function sendNewOrderToTeam(order: StoredOrder) {
     `Compra nova: ${formatBRL(order.totalCents)} · ${order.address.city}/${order.address.uf} · #${order.id}`,
     layout(
       "Compra nova",
-      `${p(`<b>${esc(order.customer.name)}</b> · ${esc(order.address.city)}/${esc(order.address.uf)}<br>${order.manualPix ? "Pix manual" : "Pix"}`, 14)}
+      `${p(`<b>${esc(order.customer.name)}</b> · ${esc(order.address.city)}/${esc(order.address.uf)}<br>${order.manualPix ? "Pix manual" : order.card ? `Cartão · ${cartaoResumo(order.card)}` : "Pix"}`, 14)}
 ${itemsTable(order)}
 ${order.note ? p(`<b>Recado:</b> ${esc(order.note).replace(/\n/g, "<br>")}`, 14) : ""}
 ${p(`<a href="${SITE}/painel" style="color:${C.escuro}">Abrir o painel</a>`, 13)}`,

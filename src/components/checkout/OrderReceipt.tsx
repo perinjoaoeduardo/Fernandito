@@ -3,6 +3,7 @@ import { formatDays } from "@/lib/shipping";
 import { splitName } from "@/lib/catalog";
 import type { PublicOrder } from "@/lib/store/orders";
 import { Price } from "@/components/ui/Price";
+import { cartaoResumo } from "@/lib/cartao";
 
 /** Resumo do pedido salvo (tela do Pix e de confirmação). Sem CPF/e-mail. */
 export function OrderReceipt({ order }: { order: PublicOrder }) {
@@ -58,6 +59,11 @@ export function OrderReceipt({ order }: { order: PublicOrder }) {
           <Price cents={order.totalCents} />
         </span>
       </div>
+      {order.card && (
+        <p className="text-label mt-2 text-right tracking-[0.06em] uppercase opacity-60">
+          Cartão de crédito · {cartaoResumo(order.card)}
+        </p>
+      )}
 
       <div className="bg-fernandito-verde-escuro/[0.05] mt-6 rounded-2xl px-4 py-3.5">
         <p className="text-label tracking-[0.1em] uppercase opacity-60">
