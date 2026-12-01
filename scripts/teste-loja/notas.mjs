@@ -323,6 +323,33 @@ check(
 );
 await ctl(BL, { identica: false });
 
+// N19 rascunho emitido direto no Bling (fora do painel) e depois "Emitir" no
+// painel: não baixa o estoque de novo.
+await preencher({
+  tipo: "bonificacao",
+  doc: cnpj("778889990001"),
+  ie: "0960000007",
+  sku: "FERN-350-6",
+  qtd: 1,
+});
+await conferir();
+await page.click("text=3. Preparar nota (rascunho)");
+await page.waitForSelector("text=/Rascunho da nota \\d+/", { timeout: 30000 });
+const num19 = Number((await page.textContent("text=/Rascunho da nota \\d+/")).match(/\d+/)[0]);
+await fetch(`${BL}/Api/v3/nfe/${num19 + 4900}/enviar`, {
+  method: "POST",
+  headers: { Authorization: "Bearer a" },
+});
+const baixasAntes = (await fetch(`${BL}/_baixas`).then((r) => r.json())).baixas.length;
+await page.click("text=4. Emitir na Sefaz");
+await page.waitForSelector("text=/emitida ✓|com problema/", { timeout: 40000 });
+const baixasDepois = (await fetch(`${BL}/_baixas`).then((r) => r.json())).baixas.length;
+check(
+  "N19 emitida fora do painel → não baixa estoque em dobro",
+  baixasAntes === baixasDepois,
+  `${baixasAntes} → ${baixasDepois}`,
+);
+
 await browser.close();
 console.log(`\n${results.filter(Boolean).length}/${results.length} ok`);
 process.exit(results.every(Boolean) ? 0 : 1);

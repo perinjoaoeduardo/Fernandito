@@ -914,6 +914,19 @@ export async function autorizarNota(id: string): Promise<Prep> {
 
     // 1. Sefaz.
     let nfe = (await bling<{ data: Nfe }>(`/nfe/${prep.nfeId}`)).data;
+    // Rascunho que alguém já emitiu direto no Bling (fora do painel): não
+    // baixa estoque nem compra etiqueta daqui, pra não fazer em dobro.
+    if (prep.status === "rascunho" && NFE_OK.includes(nfe.situacao ?? 0)) {
+      prep.status = "emitida";
+      prep.numero = nfe.numero ?? prep.numero;
+      prep.pdf = nfe.linkPDF ?? nfe.linkDanfe ?? prep.pdf;
+      prep.chave = nfe.chaveAcesso ?? null;
+      prep.estoqueBaixado = true;
+      prep.erro =
+        "Essa nota já tinha sido emitida direto no Bling (fora do painel): o estoque e a etiqueta não foram feitos aqui, pra não sair em dobro. Confere com o João se falta algo.";
+      await savePrep(prep);
+      return prep;
+    }
     if (!NFE_OK.includes(nfe.situacao ?? 0) && !NFE_FAIL[nfe.situacao ?? 0]) {
       if ((nfe.situacao ?? 1) === 1)
         await bling(`/nfe/${prep.nfeId}/enviar?enviarEmail=${r.cliente.email ? "true" : "false"}`, {
