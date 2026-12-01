@@ -719,63 +719,87 @@ export async function prepararNota(
     const peso = plano.pacote
       ? plano.pacote.caixa.weightKg * plano.pacote.volumes
       : r.itens.reduce((n, i) => n + (PRODUTOS_NOTA[i.sku].caixa?.weightKg ?? 0.37) * i.qtd, 0);
-    const pedido = await bling<Created>("/pedidos/vendas", {
-      method: "POST",
-      body: {
-        contato: { id: contatoId },
-        data,
-        dataSaida: data,
-        dataPrevista: data,
-        itens: r.itens.map((i) => {
-          const p = PRODUTOS_NOTA[i.sku];
-          return {
-            produto: { id: p.id },
-            codigo: i.sku,
-            descricao: p.nome,
-            unidade: p.unidade,
-            quantidade: i.qtd,
-            valor: Math.round((i.preco / ratio) * 100) / 100,
-            naturezaOperacao: { id: NATUREZA[plano.natureza] },
-          };
-        }),
-        parcelas: [],
-        transporte: {
-          // Envio: frete por conta da Fernandito (CIF). Em mãos: transporte próprio.
-          fretePorConta: r.entrega === "envio" ? "0" : "3",
-          frete: 0,
-          quantidadeVolumes: plano.pacote?.volumes ?? 1,
-          pesoBruto: Math.round(peso * 100) / 100,
-          etiqueta: {
-            nome: c.fantasia || c.nome,
-            endereco: c.rua.trim(),
-            numero: c.numero.trim(),
-            complemento: c.complemento.trim(),
-            bairro: c.bairro.trim(),
-            municipio: c.cidade.trim(),
-            uf: c.uf,
-            cep: c.cep,
-          },
+    const corpoPedido = {
+      contato: { id: contatoId },
+      data,
+      dataSaida: data,
+      dataPrevista: data,
+      itens: r.itens.map((i) => {
+        const p = PRODUTOS_NOTA[i.sku];
+        return {
+          produto: { id: p.id },
+          codigo: i.sku,
+          descricao: p.nome,
+          unidade: p.unidade,
+          quantidade: i.qtd,
+          valor: Math.round((i.preco / ratio) * 100) / 100,
+          naturezaOperacao: { id: NATUREZA[plano.natureza] },
+        };
+      }),
+      parcelas: [],
+      transporte: {
+        // Envio: frete por conta da Fernandito (CIF). Em mãos: transporte próprio.
+        fretePorConta: r.entrega === "envio" ? "0" : "3",
+        frete: 0,
+        quantidadeVolumes: plano.pacote?.volumes ?? 1,
+        pesoBruto: Math.round(peso * 100) / 100,
+        etiqueta: {
+          nome: c.fantasia || c.nome,
+          endereco: c.rua.trim(),
+          numero: c.numero.trim(),
+          complemento: c.complemento.trim(),
+          bairro: c.bairro.trim(),
+          municipio: c.cidade.trim(),
+          uf: c.uf,
+          cep: c.cep,
         },
-        ...(() => {
-          // RJ: a observação da lei vai sempre (pedido da contadora).
-          const obs = [r.observacoes.trim(), plano.natureza === "rj" ? OBS_RJ : ""]
-            .filter(Boolean)
-            .join(" ");
-          return obs ? { observacoes: obs } : {};
-        })(),
-        observacoesInternas:
-          `Emitido pelo painel (aba Emitir nota). ` +
-          (plano.stIncluso
-            ? `Combinado ${rs(plano.totalCombinadoCents)} com ST incluso: preço da nota ajustado. `
-            : "") +
-          (frete ? `Frete ${frete.nome} ${rs(frete.precoCents)} (Fernandito paga).` : ""),
       },
-    });
-    const pedidoId = pedido.data.id;
-    const gerada = await bling<{ data: { id: number } }>(`/pedidos/vendas/${pedidoId}/gerar-nfe`, {
-      method: "POST",
-    });
-    const nfe = (await bling<{ data: Nfe }>(`/nfe/${gerada.data.id}`)).data;
+      ...(() => {
+        // RJ: a observação da lei vai sempre (pedido da contadora).
+        const obs = [r.observacoes.trim(), plano.natureza === "rj" ? OBS_RJ : ""]
+          .filter(Boolean)
+          .join(" ");
+        return obs ? { observacoes: obs } : {};
+      })(),
+      observacoesInternas:
+        `Emitido pelo painel (aba Emitir nota). ` +
+        (plano.stIncluso
+          ? `Combinado ${rs(plano.totalCombinadoCents)} com ST incluso: preço da nota ajustado. `
+          : "") +
+        (frete ? `Frete ${frete.nome} ${rs(frete.precoCents)} (Fernandito paga).` : ""),
+    };
+    // Clique anterior que criou o pedido no Bling mas não voltou pro painel
+    // (internet caiu, tempo esgotado): o Bling recusa a venda "idêntica à
+    // última salva". Aí reaproveita aquele pedido e o rascunho dele.
+    let pedidoId: number;
+    let nfeId: number | null = null;
+    try {
+      const pedido = await bling<Created>("/pedidos/vendas", { method: "POST", body: corpoPedido });
+      pedidoId = pedido.data.id;
+    } catch (error) {
+      if (!/id[eê]ntica/i.test((error as Error).message)) throw error;
+      const anterior = await pedidoAnterior(contatoId, data);
+      if (!anterior)
+        throw new Error(
+          `O Bling diz que essa nota já foi criada agora há pouco, mas não achei o rascunho. ${CHAMA}`,
+        );
+      pedidoId = anterior.pedidoId;
+      nfeId = anterior.nfeId;
+      console.warn(`[nota] reaproveitando o pedido ${pedidoId} (venda idêntica no Bling)`);
+    }
+    if (!nfeId) {
+      const gerada = await bling<{ data: { id: number } }>(
+        `/pedidos/vendas/${pedidoId}/gerar-nfe`,
+        { method: "POST" },
+      );
+      nfeId = gerada.data.id;
+    }
+    const nfe = (await bling<{ data: Nfe }>(`/nfe/${nfeId}`)).data;
+    // Rascunho reaproveitado que já foi pra Sefaz: não emite de novo.
+    if ((nfe.situacao ?? 1) !== 1)
+      throw new Error(
+        `Essa nota já existe no Bling (nº ${nfe.numero ?? "—"}) e não está mais como rascunho. Confere lá antes de criar outra. ${CHAMA}`,
+      );
     const totalNotaCents = Math.round((nfe.valorNota ?? 0) * 100);
 
     const prep: Prep = {
@@ -833,6 +857,26 @@ export async function prepararNota(
   } finally {
     await kvDel(`nota:preparando:${r.cliente.documento}`).catch(() => {});
   }
+}
+
+/**
+ * Último pedido de venda do cliente no dia (e a nota dele, se já gerada).
+ * Usado quando o Bling recusa uma venda "idêntica à última salva".
+ */
+async function pedidoAnterior(
+  contatoId: number,
+  data: string,
+): Promise<{ pedidoId: number; nfeId: number | null } | null> {
+  const lista = await bling<{ data: { id: number }[] }>(
+    `/pedidos/vendas?idContato=${contatoId}&dataInicial=${data}&dataFinal=${data}&limite=20`,
+  );
+  const ultimo = [...(lista.data ?? [])].sort((a, b) => b.id - a.id)[0];
+  if (!ultimo) return null;
+  const pedido = await bling<{ data: { notaFiscal?: { id?: number } | null } }>(
+    `/pedidos/vendas/${ultimo.id}`,
+  );
+  const nfeId = Number(pedido.data.notaFiscal?.id) || null;
+  return { pedidoId: ultimo.id, nfeId };
 }
 
 // ── Emitir (Sefaz + estoque + etiqueta) ───────────────────────────────────
