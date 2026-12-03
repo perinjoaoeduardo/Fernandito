@@ -153,10 +153,10 @@ const PRODUTOS = [
     // provisório; ainda não vende no site.
     sku: "FERN-350-2",
     name: "2 Pack",
-    priceCents: 4490,
+    priceCents: 3990,
     latas: 2,
     unit: ["2 pack", "2 packs"],
-    note: "Caixinha com 2 latas · preço provisório",
+    note: "Caixinha com 2 latas · R$ 39,90 provisório",
     ativo: true,
   },
   {

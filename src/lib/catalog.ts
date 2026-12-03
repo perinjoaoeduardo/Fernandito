@@ -57,6 +57,11 @@ export type Product = {
   comingSoon?: boolean;
 };
 
+/** 2 Pack: sempre no preview/local; no site oficial só com NEXT_PUBLIC_DOIS_PACK=1. */
+const DOIS_PACK_NO_AR =
+  process.env.NEXT_PUBLIC_DOIS_PACK === "1" ||
+  (process.env.NEXT_PUBLIC_VERCEL_ENV ?? process.env.VERCEL_ENV ?? "development") !== "production";
+
 /** Preço de teste (só pro teste de R$ 1). */
 export const TEST_PRICE =
   Number(process.env.NEXT_PUBLIC_PRECO_TESTE_CENTAVOS) > 0
@@ -67,7 +72,7 @@ export const PRODUCTS: Product[] = [
   {
     sku: "FERN-KIT-PRE",
     slug: "kit-pre-lancamento",
-    position: 2,
+    position: 3,
     name: "Kit Fernandito Pré-Lançamento",
     description:
       "A primeira leva do Fernandito. Pra ti que é fã e quer provar antes de todo mundo.",
@@ -176,6 +181,33 @@ export const PRODUCTS: Product[] = [
     active: true,
     // Vitrine antes da venda: aparece, mas a compra mostra "Em breve".
     comingSoon: false,
+  },
+  {
+    // 2 PACK (em teste, 03/12): caixinha com 2 latas. Preço provisório
+    // R$ 39,90 (no Bling ainda está 44,90). Só aparece no preview; no site
+    // oficial liga com NEXT_PUBLIC_DOIS_PACK=1 na Vercel (+ redeploy).
+    sku: "FERN-350-2",
+    slug: "2-pack",
+    position: 2,
+    shortName: "2 Pack",
+    name: "2 Pack Fernandito",
+    badge: "Novo · 2 Pack",
+    teaserCta: "Ver o 2 pack",
+    contentsTitle: "O que vem no pack",
+    description: "2 latas de Fernandito numa caixinha, pra provar ou presentear.",
+    contents: [{ icon: "can", qty: "2", label: "latas 350ml" }],
+    priceCents: 3990,
+    images: [
+      // FOTO A FAZER: sem foto ainda, aparece o espaço reservado.
+      { src: null, alt: "2 Pack Fernandito: caixinha com 2 latas", placeholder: "Foto do 2 pack" },
+    ],
+    maxQty: 10,
+    // Igual ao cadastro no Bling: caixa 20 × 10 × 16 cm, 0,74 kg (2 latas).
+    shipping: { weightKg: 0.74, widthCm: 10, heightCm: 16, lengthCm: 20 },
+    // Sem teto próprio: vale o saldo do Bling (composição de 2 latas).
+    stockCap: null,
+    stockComponents: [{ sku: "FERN-350", qty: 2 }],
+    active: DOIS_PACK_NO_AR,
   },
 ];
 
