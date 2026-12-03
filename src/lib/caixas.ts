@@ -341,6 +341,16 @@ const INICIAIS: Omit<RegistroCaixa, "criadoEm">[] = [
     nota: "1 caixa pra distribuir em potenciais clientes. Sobraram 5 com ele.",
     data: "2026-11-26",
   },
+  {
+    id: "joao-20261129-consumo4",
+    pessoa: "João",
+    tipo: "consumo",
+    qtd: 4,
+    destino: "",
+    para: null,
+    nota: "4 six packs pra consumo pessoal.",
+    data: "2026-11-29",
+  },
 ];
 const SEED_KEY = "caixas:seed:v1";
 

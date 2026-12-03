@@ -23,7 +23,8 @@ const ctl = (u, flags) =>
 function cnpj(base12) {
   const d = base12.split("").map(Number);
   const dv = (n) => {
-    const p = n === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    const p =
+      n === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
     const r = p.reduce((a, w, i) => a + w * d[i], 0) % 11;
     return r < 2 ? 0 : 11 - r;
   };
@@ -57,14 +58,21 @@ async function preencher(o) {
   await campo("Cliente").selectOption(o.pessoa ?? "PJ");
   await campo(o.pessoa === "PF" ? "CPF" : "CNPJ").fill(o.doc);
   if (o.ie !== undefined) await campo("Inscrição estadual").fill(o.ie);
-  await campo(o.pessoa === "PF" ? "Nome completo" : "Razão social").fill(o.nome ?? "EMPRESA TESTE LTDA");
+  await campo(o.pessoa === "PF" ? "Nome completo" : "Razão social").fill(
+    o.nome ?? "EMPRESA TESTE LTDA",
+  );
   await campo("Rua").fill("Rua Teste");
   await campo("Número").fill("100");
   await campo("Bairro").fill("Centro");
   await campo("Cidade").fill(o.cidade ?? "Porto Alegre");
   await campo("UF").fill(o.uf ?? "RS");
   await campo("CEP").fill(o.cep ?? "90010000");
-  if (o.sku) await page.locator("select").filter({ hasText: "Six pack (6 latas)" }).first().selectOption(o.sku);
+  if (o.sku)
+    await page
+      .locator("select")
+      .filter({ hasText: "Six pack (6 latas)" })
+      .first()
+      .selectOption(o.sku);
   await page.fill('input[aria-label="Quantidade"]', String(o.qtd ?? 1));
   if (o.preco !== undefined && (o.tipo ?? "venda") === "venda")
     await page.fill('input[aria-label="Preço por unidade"]', String(o.preco));
@@ -91,7 +99,10 @@ const texto = async () => page.textContent("main");
 await page.fill("textarea >> nth=0", "Venda 2 six packs pro Bar Teste");
 await page.click("text=Preencher com IA");
 await page.waitForSelector("p[role=alert]");
-check("N1 sem chave da IA → preencher à mão", (await page.textContent("p[role=alert]")).includes("à mão"));
+check(
+  "N1 sem chave da IA → preencher à mão",
+  (await page.textContent("p[role=alert]")).includes("à mão"),
+);
 
 // N2 CNPJ inválido.
 await preencher({ doc: "11222333000100", ie: "0960000001", preco: 83.16 });
@@ -106,7 +117,10 @@ check("N3 empresa sem IE → trava", (await texto()).includes("sem inscrição e
 // N4 preço por lata colocado no six pack.
 await preencher({ doc: cnpj("112223330001"), ie: "0960000001", preco: 13.86 });
 await conferir();
-check("N4 preço de lata no six pack → trava (fora do normal)", (await texto()).includes("fora do normal"));
+check(
+  "N4 preço de lata no six pack → trava (fora do normal)",
+  (await texto()).includes("fora do normal"),
+);
 
 // N5 CEP de outro estado.
 await preencher({ doc: cnpj("112223330001"), ie: "0960000001", preco: 83.16, cep: "01001000" });
@@ -114,12 +128,30 @@ await conferir();
 check("N5 CEP de SP com UF RS → trava", (await texto()).includes("CEP não é do estado"));
 
 // N6 venda pra empresa de SP (natureza não cadastrada).
-await preencher({ doc: cnpj("114447770001"), ie: "123456789", preco: 83.16, uf: "SP", cidade: "São Paulo", cep: "01001000" });
+await preencher({
+  doc: cnpj("114447770001"),
+  ie: "123456789",
+  preco: 83.16,
+  uf: "SP",
+  cidade: "São Paulo",
+  cep: "01001000",
+});
 await conferir();
-check("N6 venda empresa SP → trava (estado não cadastrado)", (await texto()).includes("não está cadastrada"));
+check(
+  "N6 venda empresa SP → trava (estado não cadastrado)",
+  (await texto()).includes("não está cadastrada"),
+);
 
 // N7 brinde pra SP → trava; pra SC → libera.
-await preencher({ tipo: "bonificacao", pessoa: "PF", doc: "52998224725", nome: "Cliente Teste", uf: "SP", cidade: "São Paulo", cep: "01001000" });
+await preencher({
+  tipo: "bonificacao",
+  pessoa: "PF",
+  doc: "52998224725",
+  nome: "Cliente Teste",
+  uf: "SP",
+  cidade: "São Paulo",
+  cep: "01001000",
+});
 await conferir();
 check("N7 brinde pra SP → trava", (await texto()).includes("ainda não emitimos bonificação"));
 
@@ -134,10 +166,20 @@ await preencher({
   pilhas: 2,
 });
 const p8 = await conferir();
-check("N8a empilhado 2×3 → caixa 24 × 27,6 × 49,2 cm, 15 kg", p8.includes("24 × 27,6 × 49,2") && p8.includes("15 kg"), p8);
+check(
+  "N8a empilhado 2×3 → caixa 24 × 27,6 × 49,2 cm, 15 kg",
+  p8.includes("24 × 27,6 × 49,2") && p8.includes("15 kg"),
+  p8,
+);
 check("N8b natureza ST 5401", p8.includes("5401"));
-check("N8c abre a janela do Melhor Envio com as opções", (await page.locator("[role=dialog] li button").count()) > 0);
-check("N8d sem escolher o frete, não prepara", !(await page.locator("button:has-text('3. Preparar nota')").isDisabled()) === false);
+check(
+  "N8c abre a janela do Melhor Envio com as opções",
+  (await page.locator("[role=dialog] li button").count()) > 0,
+);
+check(
+  "N8d sem escolher o frete, não prepara",
+  !(await page.locator("button:has-text('3. Preparar nota')").isDisabled()) === false,
+);
 await page.click("[role=dialog] li button >> nth=0");
 await page.click("text=Usar este frete");
 check("N8e emitida", (await prepararEEmitir()) === "emitida");
@@ -146,7 +188,9 @@ const meState = await ctl(ME, {});
 const ultimo = meState.orders[meState.orders.length - 1];
 check(
   "N8g etiqueta = 1 volume com as medidas do empilhado",
-  ultimo?.volumes?.length === 1 && ultimo.volumes[0].height === 49.2 && ultimo.volumes[0].width === 27.6,
+  ultimo?.volumes?.length === 1 &&
+    ultimo.volumes[0].height === 49.2 &&
+    ultimo.volumes[0].width === 27.6,
   JSON.stringify(ultimo?.volumes),
 );
 
@@ -156,12 +200,18 @@ await conferir();
 const pedeConfirma = (await page.locator("text=É outra nota mesmo").count()) > 0;
 const bloqueadoSem = !(await podePreparar());
 await page.locator("label", { hasText: "É outra nota mesmo" }).locator("input").check();
-check("N9 nota repetida → pede confirmação", pedeConfirma && bloqueadoSem && (await podePreparar()));
+check(
+  "N9 nota repetida → pede confirmação",
+  pedeConfirma && bloqueadoSem && (await podePreparar()),
+);
 
 // N10 cliente já no Bling com IE diferente → trava.
 await preencher({ doc: cnpj("223334440001"), ie: "0969999999", preco: 83.16 });
 await conferir();
-check("N10 IE diferente do cadastro no Bling → trava", (await texto()).includes("já está no Bling com IE"));
+check(
+  "N10 IE diferente do cadastro no Bling → trava",
+  (await texto()).includes("já está no Bling com IE"),
+);
 
 // N11 sem saldo no Melhor Envio → trava antes de criar nota.
 await ctl(ME, { noBalance: true });
@@ -181,17 +231,33 @@ await ctl(BL, { saldoLata: 9999 });
 await ctl(BL, { stRatio: 1.3 });
 await preencher({ doc: cnpj("445556660001"), ie: "0960000004", preco: 83.16, qtd: 2 });
 await conferir();
-check("N13 total da nota ≠ combinado → trava", (await prepararEEmitir()) === "travou" && (await texto()).includes("não bate"));
+check(
+  "N13 total da nota ≠ combinado → trava",
+  (await prepararEEmitir()) === "travou" && (await texto()).includes("não bate"),
+);
 await ctl(BL, { stRatio: 1.18672 });
 
 // N14 brinde 2 Pack pra pessoa física, em mãos → 5910, valor de tabela.
-await preencher({ tipo: "bonificacao", pessoa: "PF", doc: "52998224725", nome: "Cliente Teste", sku: "FERN-350-2" });
+await preencher({
+  tipo: "bonificacao",
+  pessoa: "PF",
+  doc: "52998224725",
+  nome: "Cliente Teste",
+  sku: "FERN-350-2",
+});
 const p14 = await conferir();
 check("N14a brinde → bonificação 5910", p14.includes("5910"));
 check("N14b brinde emitido", (await prepararEEmitir()) === "emitida");
 
 // N15 venda empresa RJ → 6101 com a observação da lei.
-await preencher({ doc: cnpj("556667770001"), ie: "12345678", preco: 83.16, uf: "RJ", cidade: "Rio de Janeiro", cep: "20010000" });
+await preencher({
+  doc: cnpj("556667770001"),
+  ie: "12345678",
+  preco: 83.16,
+  uf: "RJ",
+  cidade: "Rio de Janeiro",
+  cep: "20010000",
+});
 const p15 = await conferir();
 check("N15a empresa RJ → 6101", p15.includes("6101"));
 check("N15b emitida", (await prepararEEmitir()) === "emitida");
@@ -205,13 +271,84 @@ check(
 await ctl(BL, { nfeReject: true });
 await preencher({ pessoa: "PF", doc: "52998224725", nome: "Cliente Teste", preco: 94.99 });
 await conferir();
-check("N16 Sefaz rejeita → erro claro", (await prepararEEmitir()) === "erro" && (await texto()).includes("chama o João"));
+check(
+  "N16 Sefaz rejeita → erro claro",
+  (await prepararEEmitir()) === "erro" && (await texto()).includes("chama o João"),
+);
 await ctl(BL, { nfeReject: false });
 
 // N17 barril por envio → trava.
-await preencher({ pessoa: "PF", doc: "52998224725", nome: "Cliente Teste", sku: "FERN-BARRIL-L", qtd: 20, preco: 24.5, entrega: "envio" });
+await preencher({
+  pessoa: "PF",
+  doc: "52998224725",
+  nome: "Cliente Teste",
+  sku: "FERN-BARRIL-L",
+  qtd: 20,
+  preco: 24.5,
+  entrega: "envio",
+});
 await conferir();
 check("N17 barril por envio → trava", (await texto()).includes("só entrega em mãos"));
+
+// N18 clique anterior criou o pedido no Bling mas não voltou (Bling recusa a
+// venda "idêntica"): reaproveita o mesmo rascunho em vez de travar.
+await preencher({
+  tipo: "bonificacao",
+  doc: cnpj("667778880001"),
+  ie: "0960000006",
+  sku: "FERN-350-6",
+  qtd: 2,
+});
+await conferir();
+await page.click("text=3. Preparar nota (rascunho)");
+await page.waitForSelector("text=/Rascunho da nota \\d+/", { timeout: 30000 });
+const primeiro = (await page.textContent("text=/Rascunho da nota \\d+/")).match(/\d+/)[0];
+await ctl(BL, { identica: true });
+await preencher({
+  tipo: "bonificacao",
+  doc: cnpj("667778880001"),
+  ie: "0960000006",
+  sku: "FERN-350-6",
+  qtd: 2,
+});
+await conferir();
+const conf = page.locator("label", { hasText: "É outra nota mesmo" }).locator("input");
+if (await conf.count()) await conf.check();
+check("N18a venda idêntica → reaproveita o rascunho", (await prepararEEmitir()) === "emitida");
+const segundo = (await page.textContent("text=/Nota \\d+ emitida/")).match(/\d+/)[0];
+check(
+  "N18b mesmo número de nota (não criou outra)",
+  primeiro === segundo,
+  `${primeiro} × ${segundo}`,
+);
+await ctl(BL, { identica: false });
+
+// N19 rascunho emitido direto no Bling (fora do painel) e depois "Emitir" no
+// painel: não baixa o estoque de novo.
+await preencher({
+  tipo: "bonificacao",
+  doc: cnpj("778889990001"),
+  ie: "0960000007",
+  sku: "FERN-350-6",
+  qtd: 1,
+});
+await conferir();
+await page.click("text=3. Preparar nota (rascunho)");
+await page.waitForSelector("text=/Rascunho da nota \\d+/", { timeout: 30000 });
+const num19 = Number((await page.textContent("text=/Rascunho da nota \\d+/")).match(/\d+/)[0]);
+await fetch(`${BL}/Api/v3/nfe/${num19 + 4900}/enviar`, {
+  method: "POST",
+  headers: { Authorization: "Bearer a" },
+});
+const baixasAntes = (await fetch(`${BL}/_baixas`).then((r) => r.json())).baixas.length;
+await page.click("text=4. Emitir na Sefaz");
+await page.waitForSelector("text=/emitida ✓|com problema/", { timeout: 40000 });
+const baixasDepois = (await fetch(`${BL}/_baixas`).then((r) => r.json())).baixas.length;
+check(
+  "N19 emitida fora do painel → não baixa estoque em dobro",
+  baixasAntes === baixasDepois,
+  `${baixasAntes} → ${baixasDepois}`,
+);
 
 await browser.close();
 console.log(`\n${results.filter(Boolean).length}/${results.length} ok`);

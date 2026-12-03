@@ -121,13 +121,30 @@ http
         data: url.searchParams.getAll("idsProdutos[]").map((id) => ({
           produto: { id: Number(id) },
           saldoVirtualTotal:
-            id === "16718234916" ? flags.saldoLata : (flags.saldos[codigoById.get(Number(id))] ?? 9999),
+            id === "16718234916"
+              ? flags.saldoLata
+              : (flags.saldos[codigoById.get(Number(id))] ?? 9999),
         })),
       });
     if (p === "/pedidos/vendas" && req.method === "GET") {
+      const contato = url.searchParams.get("idContato");
+      if (contato)
+        return send(res, 200, {
+          data: [...sales.values()]
+            .filter((s) => String(s.contato?.id) === contato)
+            .map(({ id, numero }) => ({ id, numero })),
+        });
       const n = url.searchParams.get("numerosLojas[]");
       return send(res, 200, { data: [...sales.values()].filter((s) => s.numeroLoja === n) });
     }
+    // Como o real: venda igual à última salva é recusada (flag identica).
+    if (p === "/pedidos/vendas" && req.method === "POST" && flags.identica)
+      return send(res, 400, {
+        error: {
+          description:
+            "A venda não pode ser salva, pois ocorreram problemas em sua validação. (Informações idênticas a última venda salva, altere alguma informação caso deseje prosseguir)",
+        },
+      });
     if (p === "/pedidos/vendas" && req.method === "POST") {
       const id = nextId++;
       sales.set(String(id), { ...body, id, numero: id - 4000, situacao: { id: 15 } });
