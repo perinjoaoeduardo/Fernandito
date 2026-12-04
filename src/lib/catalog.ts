@@ -205,7 +205,8 @@ export const PRODUCTS: Product[] = [
     // mais: sobe este número. O Bling limita junto (composição de 2 latas).
     stockCap: 50,
     stockComponents: [{ sku: "FERN-350", qty: 2 }],
-    active: true,
+    // FORA DO AR (04/12): preço vai mudar. Pra voltar: `true`.
+    active: false,
   },
 ];
 
