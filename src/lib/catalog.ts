@@ -180,6 +180,7 @@ export const PRODUCTS: Product[] = [
   {
     // 2 PACK (no ar em 04/12): caixinha com 2 latas. R$ 39,90 (no Bling
     // ainda está 44,90; o pedido do site entra com o preço do site).
+    // Fotos: capa = latas no fundo escuro; depois caixa aberta e fechada.
     sku: "FERN-350-2",
     slug: "2-pack",
     position: 2,
@@ -193,9 +194,19 @@ export const PRODUCTS: Product[] = [
     priceCents: 3990,
     images: [
       {
-        src: "/images/2pack/2pack-caixa.jpg",
-        alt: "2 Pack Fernandito: caixinha aberta com 2 latas de fernet y cola no papel kraft",
+        src: "/images/2pack/2pack-latas.jpg",
+        alt: "Duas latas de Fernandito geladas, suadas, em fundo verde-escuro",
         placeholder: "Foto do 2 pack",
+      },
+      {
+        src: "/images/2pack/2pack-caixa.jpg",
+        alt: "Caixinha do 2 Pack aberta com 2 latas de Fernandito no papel kraft",
+        placeholder: "Foto: caixa aberta",
+      },
+      {
+        src: "/images/2pack/2pack-fechada.jpg",
+        alt: "Caixinha do 2 Pack fechada, com o cavalo da Fernandito, no meio do capim",
+        placeholder: "Foto: caixa fechada",
       },
     ],
     maxQty: 10,
@@ -205,8 +216,7 @@ export const PRODUCTS: Product[] = [
     // mais: sobe este número. O Bling limita junto (composição de 2 latas).
     stockCap: 50,
     stockComponents: [{ sku: "FERN-350", qty: 2 }],
-    // FORA DO AR (04/12): preço vai mudar. Pra voltar: `true`.
-    active: false,
+    active: true,
   },
 ];
 
