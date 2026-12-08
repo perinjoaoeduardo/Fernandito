@@ -178,7 +178,9 @@ export const rascunhoSchema = z.object({
       preco: z.number(),
     }),
   ),
-  entrega: z.enum(["maos", "envio"]),
+  /** maos: entrega própria · envio: etiqueta do Melhor Envio · transportadora:
+   * a Fernandito manda e paga uma transportadora (ex.: São Miguel), sem etiqueta. */
+  entrega: z.enum(["maos", "envio", "transportadora"]),
   /** Envio: cada caixa com sua etiqueta, ou tudo empilhado num volume só. */
   embalagem: z.enum(["separadas", "empilhado"]),
   /** Empilhado: quantas pilhas lado a lado (ex.: 6 packs em 2 pilhas de 3). */
@@ -231,7 +233,7 @@ Regras:
 - cliente.pessoa: "PJ" se tiver CNPJ, "PF" se for CPF. documento só com dígitos. ie só com dígitos ("" se não tiver).
 - cliente.nome: razão social (empresa) ou nome completo (pessoa). Se só tiver o nome fantasia, põe em fantasia, deixa nome "" e põe em duvidas "Falta a razão social".
 - endereço: separa rua, número, complemento, bairro, cidade, uf (2 letras), cep (só dígitos).
-- entrega: "maos" se for entregue em mãos/retirada/levar pessoalmente; "envio" se for por transportadora, correio, Melhor Envio, etiqueta. Sem informação: "maos".
+- entrega: "maos" se for entregue em mãos/retirada/levar pessoalmente; "envio" se for por correio, Melhor Envio ou etiqueta; "transportadora" se a Fernandito mandar por uma transportadora própria sem etiqueta do Melhor Envio (ex.: São Miguel, Expresso São Miguel, Translovato). Sem informação: "maos".
 - embalagem: "empilhado" se o texto disser que as caixas vão juntas/empilhadas num volume só (e pilhas = quantas pilhas, ex.: "2 pilhas de 3" = 2); senão "separadas" e pilhas = 1.
 - observacoes: só o que precisa sair na nota (ex.: número do pedido do cliente). Senão "".
 - duvidas: lista curta, em português, do que faltou ou ficou ambíguo (ex.: "Falta a inscrição estadual", "Preço não informado", "Falta o CEP"). Nunca invente dados: campo sem informação fica "".`;
@@ -738,8 +740,10 @@ export async function prepararNota(
       }),
       parcelas: [],
       transporte: {
-        // Envio: frete por conta da Fernandito (CIF). Em mãos: transporte próprio.
-        fretePorConta: r.entrega === "envio" ? "0" : "3",
+        // Envio ou transportadora (ex.: São Miguel): frete contratado e pago
+        // pela Fernandito (0, CIF). Em mãos: transporte próprio (3). A
+        // transportadora recusa nota de transporte próprio.
+        fretePorConta: r.entrega === "maos" ? "3" : "0",
         frete: 0,
         quantidadeVolumes: plano.pacote?.volumes ?? 1,
         pesoBruto: Math.round(peso * 100) / 100,

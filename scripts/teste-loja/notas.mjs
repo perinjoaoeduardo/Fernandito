@@ -350,6 +350,28 @@ check(
   `${baixasAntes} → ${baixasDepois}`,
 );
 
+// N20 transportadora sem etiqueta (ex.: São Miguel) → frete CIF (0), sem etiqueta.
+await preencher({
+  tipo: "bonificacao",
+  pessoa: "PF",
+  doc: "52998224725",
+  nome: "Cliente Teste Dois",
+  sku: "FERN-350-6",
+  qtd: 2,
+  entrega: "transportadora",
+});
+await conferir();
+const conf20 = page.locator("label", { hasText: "É outra nota mesmo" }).locator("input");
+if (await conf20.count()) await conf20.check();
+check("N20a transportadora → emitida sem pedir frete", (await prepararEEmitir()) === "emitida");
+const bl20 = await ctl(BL, {});
+const ult20 = bl20.sales[bl20.sales.length - 1];
+check(
+  "N20b nota com frete CIF (0)",
+  ult20?.transporte?.fretePorConta === "0",
+  JSON.stringify(ult20?.transporte),
+);
+
 await browser.close();
 console.log(`\n${results.filter(Boolean).length}/${results.length} ok`);
 process.exit(results.every(Boolean) ? 0 : 1);
