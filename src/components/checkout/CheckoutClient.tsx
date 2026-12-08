@@ -806,7 +806,16 @@ export function CheckoutClient({ canSimulate = false }: { canSimulate?: boolean 
                                 <span className="hidden sm:contents">{badges}</span>
                               </span>
                               <span className="font-rampart text-[1.2rem] leading-none tabular-nums sm:hidden">
-                                <Price cents={option.priceCents} />
+                                {cupom ? (
+                                  <>
+                                    <s className="mr-1.5 text-[0.7em] opacity-50">
+                                      <Price cents={option.priceCents} />
+                                    </s>
+                                    Grátis
+                                  </>
+                                ) : (
+                                  <Price cents={option.priceCents} />
+                                )}
                               </span>
                             </span>
                             <span className="text-label flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -823,13 +832,26 @@ export function CheckoutClient({ canSimulate = false }: { canSimulate?: boolean 
                             </span>
                           </span>
                           <span className="font-rampart hidden text-[1.3rem] leading-none tabular-nums sm:block">
-                            <Price cents={option.priceCents} />
+                            {cupom ? (
+                              <>
+                                <s className="mr-1.5 text-[0.7em] opacity-50">
+                                  <Price cents={option.priceCents} />
+                                </s>
+                                Grátis
+                              </>
+                            ) : (
+                              <Price cents={option.priceCents} />
+                            )}
                           </span>
                         </label>
                       );
                     })}
-                    {/* Na escolha do frete só lembra o cupom (ele entra na 1ª etapa). */}
-                    {cupom && <CupomCard applied={cupom} onChange={setCupom} />}
+                    {/* Cupom também aqui: quem volta com os dados salvos ("Usar
+                        esses dados") pula a 1ª etapa e cai direto no frete, e
+                        quem esqueceu lá não precisa voltar. */}
+                    <div>
+                      <CupomCard applied={cupom} onChange={setCupom} />
+                    </div>
                     <div className="border-fernandito-verde-escuro/10 mt-3 flex flex-col gap-3 border-t pt-5">
                       <ConfirmRow
                         checked={ageConfirmedAt !== null}
