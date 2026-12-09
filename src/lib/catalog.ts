@@ -57,11 +57,6 @@ export type Product = {
   comingSoon?: boolean;
 };
 
-/** 2 Pack: sempre no preview/local; no site oficial só com NEXT_PUBLIC_DOIS_PACK=1. */
-const DOIS_PACK_NO_AR =
-  process.env.NEXT_PUBLIC_DOIS_PACK === "1" ||
-  (process.env.NEXT_PUBLIC_VERCEL_ENV ?? process.env.VERCEL_ENV ?? "development") !== "production";
-
 /** Preço de teste (só pro teste de R$ 1). */
 export const TEST_PRICE =
   Number(process.env.NEXT_PUBLIC_PRECO_TESTE_CENTAVOS) > 0
@@ -183,9 +178,9 @@ export const PRODUCTS: Product[] = [
     comingSoon: false,
   },
   {
-    // 2 PACK (em teste, 03/12): caixinha com 2 latas. Preço provisório
-    // R$ 39,90 (no Bling ainda está 44,90). Só aparece no preview; no site
-    // oficial liga com NEXT_PUBLIC_DOIS_PACK=1 na Vercel (+ redeploy).
+    // 2 PACK (no ar em 04/12): caixinha com 2 latas. R$ 39,90 (no Bling
+    // ainda está 44,90; o pedido do site entra com o preço do site).
+    // Fotos: capa = latas no fundo escuro; depois caixa aberta e fechada.
     sku: "FERN-350-2",
     slug: "2-pack",
     position: 2,
@@ -198,16 +193,30 @@ export const PRODUCTS: Product[] = [
     contents: [{ icon: "can", qty: "2", label: "latas 350ml" }],
     priceCents: 3990,
     images: [
-      // FOTO A FAZER: sem foto ainda, aparece o espaço reservado.
-      { src: null, alt: "2 Pack Fernandito: caixinha com 2 latas", placeholder: "Foto do 2 pack" },
+      {
+        src: "/images/2pack/2pack-latas.jpg",
+        alt: "Duas latas de Fernandito geladas, suadas, em fundo verde-escuro",
+        placeholder: "Foto do 2 pack",
+      },
+      {
+        src: "/images/2pack/2pack-caixa.jpg",
+        alt: "Caixinha do 2 Pack aberta com 2 latas de Fernandito no papel kraft",
+        placeholder: "Foto: caixa aberta",
+      },
+      {
+        src: "/images/2pack/2pack-fechada.jpg",
+        alt: "Caixinha do 2 Pack fechada, com o cavalo da Fernandito, no meio do capim",
+        placeholder: "Foto: caixa fechada",
+      },
     ],
     maxQty: 10,
     // Igual ao cadastro no Bling: caixa 20 × 10 × 16 cm, 0,74 kg (2 latas).
     shipping: { weightKg: 0.74, widthCm: 10, heightCm: 16, lengthCm: 20 },
-    // Sem teto próprio: vale o saldo do Bling (composição de 2 latas).
-    stockCap: null,
+    // Teto ACUMULADO de 2 packs vendidos pelo site (04/12: 50). Pra liberar
+    // mais: sobe este número. O Bling limita junto (composição de 2 latas).
+    stockCap: 50,
     stockComponents: [{ sku: "FERN-350", qty: 2 }],
-    active: DOIS_PACK_NO_AR,
+    active: true,
   },
 ];
 

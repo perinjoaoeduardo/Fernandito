@@ -239,6 +239,9 @@ export function EmitirNota({ vazio, recentes }: { vazio: Rascunho; recentes: Pre
             >
               <option value="maos">Em mãos (sem etiqueta)</option>
               <option value="envio">Envio (etiqueta no Melhor Envio, a Fernandito paga)</option>
+              <option value="transportadora">
+                Transportadora sem etiqueta (ex.: São Miguel, a Fernandito paga)
+              </option>
             </Select>
           </label>
           {r.entrega === "envio" && (
@@ -616,7 +619,11 @@ export function EmitirNota({ vazio, recentes }: { vazio: Rascunho; recentes: Pre
             <div>
               <dt className="text-lk-muted text-xs">Entrega</dt>
               <dd>
-                {prep.frete ? `${prep.frete.nome} · ${brl(prep.frete.precoCents)}` : "Em mãos"}
+                {prep.frete
+                  ? `${prep.frete.nome} · ${brl(prep.frete.precoCents)}`
+                  : prep.rascunho.entrega === "transportadora"
+                    ? "Transportadora sem etiqueta (frete CIF)"
+                    : "Em mãos"}
               </dd>
             </div>
           </dl>
