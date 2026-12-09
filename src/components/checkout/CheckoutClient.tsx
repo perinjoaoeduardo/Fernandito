@@ -1635,7 +1635,7 @@ function SummaryCard({
           // O que vem dentro ("2 latas · 1 copo · 5 adesivos") diz mais que o
           // "Pré-lançamento" do nome.
           const contents = line.product.contents
-            ?.map((c) => `${c.qty} ${c.label.split(" ")[0]}`)
+            ?.map((c) => [c.qty, c.label.split(" ")[0]].filter(Boolean).join(" "))
             .join(" · ");
           return (
             <li key={line.sku} className="flex items-center gap-4">
