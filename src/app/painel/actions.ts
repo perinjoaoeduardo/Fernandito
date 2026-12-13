@@ -108,6 +108,8 @@ export async function enviarPeloCorreio(form: FormData) {
 export async function marcarEntregue(form: FormData) {
   if (!(await painelAuthed())) redirect("/painel");
   const id = String(form.get("id") ?? "");
+  // Segunda etapa: só marca se a caixa "Confirmo que foi entregue" do modal veio marcada.
+  if (form.get("confirmo") !== "on") redirect(backTo(form));
   // Fora do site: brinde/venda só com a nota ("NF 000209") ou envio avulso
   // (etiqueta pelo link); senão, pedido do site com entrega própria.
   if (id.startsWith("NF ")) await markNfDelivered(id.slice(3));

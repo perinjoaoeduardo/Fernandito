@@ -15,7 +15,6 @@ import {
   LoaderCircle,
   LogOut,
   MapPin,
-  PackageCheck,
   Printer,
   RefreshCw,
   RotateCcw,
@@ -61,6 +60,7 @@ import { EmitirNota } from "./EmitirNota";
 import { LoginForm } from "./LoginForm";
 import { SearchBox } from "./SearchBox";
 import { EtiquetaNova } from "./EtiquetaNova";
+import { ConfirmarEntrega } from "./ConfirmarEntrega";
 import { AutoAtualizar } from "./AutoAtualizar";
 import { SubmitButton } from "./SubmitButton";
 import { Producao } from "./Producao";
@@ -999,14 +999,21 @@ export default async function PainelPage(props: PageProps<"/painel">) {
           (f?.stage === "ready" ||
             f?.stage === "posted" ||
             (o.cupom && f?.stage === "label")))) && (
-        <form action={marcarEntregue}>
-          <input type="hidden" name="id" value={o.id} />
-          <input type="hidden" name="back" value={href({})} />
-          <SubmitButton variant="primary" size="sm">
-            <PackageCheck aria-hidden />
-            Marcar entregue
-          </SubmitButton>
-        </form>
+        <ConfirmarEntrega
+          action={marcarEntregue}
+          id={o.id}
+          back={href({})}
+          nome={o.customer.name}
+          itens={o.items.map((i) => `${i.qty}x ${i.name}`).join(" + ")}
+          endereco={[
+            o.address.street &&
+              `${o.address.street}, ${o.address.number}${o.address.complement ? ` (${o.address.complement})` : ""}`,
+            o.address.neighborhood,
+            o.address.city && `${o.address.city}/${o.address.uf}`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        />
       )}
       {f?.stage === "local" && !o.origem && (
         <EtiquetaNova
