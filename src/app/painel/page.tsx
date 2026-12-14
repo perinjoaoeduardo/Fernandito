@@ -575,7 +575,8 @@ export default async function PainelPage(props: PageProps<"/painel">) {
   const delivered = [...deliveredByHand, ...deliveredByMail];
   const revenue = active
     .filter((r) => r.order.status === "paid" && !r.order.origem)
-    .reduce((sum, r) => sum + r.order.totalCents, 0);
+    // Taxa do cartão repassada fica com o Mercado Pago: não é faturamento.
+    .reduce((sum, r) => sum + r.order.totalCents - (r.order.card?.acrescimoCents ?? 0), 0);
 
   const byFilter =
     ver === "imprimir"

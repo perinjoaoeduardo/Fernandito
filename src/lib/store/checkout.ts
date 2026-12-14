@@ -10,7 +10,14 @@ import {
   tableShipping,
   type ShippingOption,
 } from "@/lib/shipping";
-import { cartaoConfig, createCardPayment, createPixPayment, getPayment } from "@/lib/mercadopago";
+import {
+  CardAmbiguousError,
+  cartaoConfig,
+  createCardPayment,
+  createPixPayment,
+  findPaymentByReference,
+  getPayment,
+} from "@/lib/mercadopago";
 import { EM_ANALISE, motivoRecusa, totalNoCartao, type CartaoPagamento } from "@/lib/cartao";
 import { kvDel, kvGet, kvSAdd, kvSMembers, kvSRem, kvSetNX } from "@/lib/store/kv";
 import {
@@ -358,6 +365,9 @@ export async function createCardOrder(
     acrescimoCents,
   };
   await saveOrder(order);
+  // Já na lista de conferência: se a função cair no meio da cobrança, a
+  // conferência acha o pagamento pelo número do pedido (resolveStuckCard).
+  await kvSAdd(OPEN_SET, id);
 
   let payment;
   try {
@@ -371,10 +381,19 @@ export async function createCardOrder(
       idempotencyKey: `card-${id}`,
     });
   } catch (error) {
+    if (error instanceof CardAmbiguousError) {
+      // Pode ter cobrado: NÃO cancela. Fica "em análise" até a conferência
+      // achar (ou não) o pagamento; a pessoa vai pra tela de acompanhamento.
+      order.card = { ...order.card, statusDetail: error.message };
+      await saveOrder(order);
+      console.error(`[pedido ${id}] cartão sem resposta, conferindo depois:`, error.message);
+      return order;
+    }
     order.status = "cancelled";
     order.card = { ...order.card, status: "error", statusDetail: (error as Error).message };
     await saveOrder(order);
     await kvDel(idemKey).catch(() => {});
+    await kvSRem(OPEN_SET, id).catch(() => {});
     await releaseStock(id).catch(() => {});
     console.error(`[pedido ${id}] cartão falhou:`, (error as Error).message);
     throw new CheckoutError(
@@ -407,13 +426,14 @@ export async function createCardOrder(
   if (EM_ANALISE.includes(payment.status)) {
     await saveOrder(order);
     // Conferido em segundo plano até aprovar ou recusar (como o Pix aberto).
-    if (!order.simulated) await kvSAdd(OPEN_SET, id);
+    if (order.simulated) await kvSRem(OPEN_SET, id);
     return order;
   }
   // Recusado (ou qualquer outro status): cancela e devolve as unidades.
   order.status = "cancelled";
   await saveOrder(order);
   await kvDel(idemKey).catch(() => {});
+  await kvSRem(OPEN_SET, id).catch(() => {});
   await releaseStock(id).catch(() => {});
   throw new CheckoutError(motivoRecusa(payment.statusDetail), 402, "card_rejected");
 }
@@ -558,9 +578,57 @@ export async function syncPayment(paymentId: string) {
 // preview protegido por login da Vercel).
 const MP_CHECK_INTERVAL_MS = 8000;
 
+/** Sem resposta de nenhuma cobrança por 15 min: cartão não passou. */
+const CARD_STUCK_MS = 15 * 60 * 1000;
+
+/**
+ * Cartão sem o id do pagamento (cobrança ficou sem resposta ou a função caiu
+ * no meio): procura no Mercado Pago pelo número do pedido. Achou → grava o
+ * id e segue o caminho normal (aprovado, recusado, em análise). Não achou
+ * depois de 15 min → cancela e devolve as unidades.
+ */
+async function resolveStuckCard(order: StoredOrder): Promise<StoredOrder> {
+  const paymentId = await findPaymentByReference(order.id);
+  if (paymentId) {
+    const fresh = (await getOrder(order.id)) ?? order;
+    fresh.mpPaymentId = paymentId;
+    await saveOrder(fresh);
+    console.info(`[pedido ${order.id}] cartão sem resposta: pagamento ${paymentId} encontrado`);
+    return (await syncPayment(paymentId)) ?? fresh;
+  }
+  if (Date.now() - new Date(order.createdAt).getTime() < CARD_STUCK_MS) return order;
+  order.status = "cancelled";
+  if (order.card)
+    order.card = {
+      ...order.card,
+      status: "error",
+      statusDetail: "sem resposta do Mercado Pago e nenhuma cobrança encontrada",
+    };
+  await saveOrder(order);
+  await releaseStock(order.id).catch(() => {});
+  await kvSRem(OPEN_SET, order.id);
+  console.info(`[pedido ${order.id}] cartão sem resposta e sem cobrança: cancelado`);
+  return order;
+}
+
 /** Status atual do pedido, conferindo no Mercado Pago quando faz sentido. */
 export async function refreshOrder(order: StoredOrder): Promise<StoredOrder> {
   if (order.status !== "pending" || (!order.pix && !order.card)) return order;
+  if (order.card && !order.mpPaymentId && !order.simulated) {
+    const due =
+      !order.mpCheckedAt ||
+      Date.now() - new Date(order.mpCheckedAt).getTime() > MP_CHECK_INTERVAL_MS;
+    if (!due) return order;
+    try {
+      const resolved = await resolveStuckCard(order);
+      if (resolved.status !== "pending" || resolved.mpPaymentId) return resolved;
+    } catch (error) {
+      console.error(`[pedido ${order.id}] erro ao procurar o cartão:`, (error as Error).message);
+    }
+    order.mpCheckedAt = new Date().toISOString();
+    await saveOrder(order);
+    return (await getOrder(order.id)) ?? order;
+  }
   // Cartão em análise não vence: espera a resposta do Mercado Pago.
   const expired = order.pix ? Date.now() > new Date(order.pix.expiresAt).getTime() : false;
   const due =
@@ -613,6 +681,13 @@ export async function reconcileOpenOrders() {
   for (const id of ids) {
     try {
       const order = await getOrder(id);
+      // Cartão sem resposta da cobrança: procura pelo número do pedido.
+      if (order?.card && order.status === "pending" && !order.mpPaymentId && !order.simulated) {
+        const resolved = await resolveStuckCard(order);
+        if (resolved.status !== "pending") await kvSRem(OPEN_SET, id);
+        results.push({ id, status: resolved.status });
+        continue;
+      }
       if (!order || order.status === "paid" || !order.mpPaymentId || order.simulated) {
         await kvSRem(OPEN_SET, id);
         results.push({ id, status: order?.status ?? "sumiu" });
