@@ -199,16 +199,11 @@ export const PRODUCTS: Product[] = [
     contents: [{ icon: "can", qty: "2", label: "latas 350ml" }],
     priceCents: 3990,
     images: [
-      {
-        src: "/images/2pack/2pack-latas.jpg",
-        alt: "Duas latas de Fernandito geladas, suadas, em fundo verde-escuro",
-        placeholder: "Foto do 2 pack",
-      },
       // Fotos do ensaio de dez/2026 (tratadas: corte 4:5, cor quente, grão).
       {
         src: "/images/2pack/2pack-aberta.jpg",
         alt: "Caixinha do 2 Pack aberta com 2 latas de Fernandito e o adesivo, no papel kraft",
-        placeholder: "Foto: caixa aberta",
+        placeholder: "Foto do 2 pack",
       },
       {
         src: "/images/2pack/2pack-caixas-latas.jpg",
@@ -224,6 +219,11 @@ export const PRODUCTS: Product[] = [
         src: "/images/2pack/2pack-empilhadas.jpg",
         alt: "Duas caixinhas do 2 Pack fechadas e empilhadas, com o cavalo da Fernandito",
         placeholder: "Foto: caixas fechadas",
+      },
+      {
+        src: "/images/2pack/2pack-latas.jpg",
+        alt: "Duas latas de Fernandito geladas, suadas, em fundo verde-escuro",
+        placeholder: "Foto: latas geladas",
       },
     ],
     maxQty: 10,
