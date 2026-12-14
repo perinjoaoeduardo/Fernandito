@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { syncManualSales } from "@/lib/bling/manual";
 import { retryPendingBlingOrders } from "@/lib/bling/orders";
 import { painelAuthed, painelLogin, painelLogout, passwordOk } from "@/lib/painel";
-import { reconcileOpenOrders } from "@/lib/store/checkout";
+import { cancelTestOrder, reconcileOpenOrders } from "@/lib/store/checkout";
 import {
   advanceAllFulfillments,
   advanceFulfillment,
@@ -115,6 +115,13 @@ export async function marcarEntregue(form: FormData) {
   if (id.startsWith("NF ")) await markNfDelivered(id.slice(3));
   else if (!(await markAvulsoDelivered(id))) await markLocalDelivered(id);
   // Volta pra mesma lista (filtro, busca e página) em que a pessoa estava.
+  redirect(backTo(form));
+}
+
+/** Pedido de TESTE (simulado) preso aguardando: cancela e devolve o estoque. */
+export async function cancelarTeste(form: FormData) {
+  if (!(await painelAuthed())) redirect("/painel");
+  await cancelTestOrder(String(form.get("id") ?? ""));
   redirect(backTo(form));
 }
 

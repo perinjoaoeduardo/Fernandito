@@ -45,6 +45,7 @@ import {
   enviarPeloCorreio,
   marcarEntregue,
   desmarcarEntregue,
+  cancelarTeste,
   marcarPostado,
   refazerEtiqueta,
   sair,
@@ -1028,6 +1029,17 @@ export default async function PainelPage(props: PageProps<"/painel">) {
 
   const acoes = ({ order: o, f }: Row) => (
     <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+      {/* Teste do site de teste (nada cobrado) que ficou aguardando. */}
+      {o.simulated && o.status === "pending" && (
+        <form action={cancelarTeste}>
+          <input type="hidden" name="id" value={o.id} />
+          <input type="hidden" name="back" value={href({})} />
+          <SubmitButton variant="ghost" size="sm">
+            <Undo2 aria-hidden />
+            Cancelar teste
+          </SubmitButton>
+        </form>
+      )}
       {/* Marcou entregue sem querer: desfaz (entrega em mãos, nota por fora
           ou envio avulso). Pedido do site com rastreio não: quem marca é o
           Melhor Envio. */}

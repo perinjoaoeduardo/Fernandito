@@ -438,6 +438,21 @@ export async function createCardOrder(
   throw new CheckoutError(motivoRecusa(payment.statusDetail), 402, "card_rejected");
 }
 
+/**
+ * Pedido de TESTE (Pix ou cartão simulado, feito no site de teste) que ficou
+ * aguardando: cancela e devolve as unidades. O banco é o mesmo do site
+ * oficial, então sem isso ele seguraria estoque pra sempre. Só simulado.
+ */
+export async function cancelTestOrder(orderId: string) {
+  const order = await getOrder(orderId);
+  if (!order || !order.simulated || order.status !== "pending") return null;
+  await saveOrder({ ...order, status: "cancelled" });
+  await releaseStock(orderId).catch(() => {});
+  await kvSRem(OPEN_SET, orderId);
+  console.info(`[pedido ${orderId}] pedido de teste cancelado no painel`);
+  return order;
+}
+
 // Pedidos com Pix gerado e ainda sem confirmação de pagamento.
 const OPEN_SET = "orders:open";
 // Todos os pedidos já criados (pra planilha).
