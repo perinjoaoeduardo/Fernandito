@@ -65,7 +65,10 @@ export function cartaoConfig(): CartaoConfig {
   // Produção: só com chave pública e token de produção (nunca o simulado).
   const pronto = IS_PRODUCTION ? Boolean(publicKey && TOKEN.startsWith("APP_USR-")) : true;
   return {
-    ativo: ligado && pronto,
+    // 14/12: decidido deixar o cartão SÓ no teste (preview). No site oficial
+    // fica desligado mesmo com CARTAO_CREDITO=1; pra ligar, tirar o
+    // `!IS_PRODUCTION` daqui (ver docs/CARTAO-CREDITO.md).
+    ativo: ligado && pronto && !IS_PRODUCTION,
     publicKey,
     maxParcelas: Math.min(12, Math.max(1, Number(process.env.CARTAO_PARCELAS_MAX) || 3)),
     // Aceita "4,98" ou "4.98"; fora de 0–20% vira 0 (erro de digitação não
