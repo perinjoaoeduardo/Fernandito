@@ -149,14 +149,35 @@ const PRODUTOS = [
     ativo: true,
   },
   {
-    // 2 Pack: caixinha com 2 latas (Bling: composição de 2 latas). Preço
-    // provisório; ainda não vende no site.
+    // 2 Pack: caixinha com 2 latas (Bling: composição de 2 latas).
     sku: "FERN-350-2",
     name: "2 Pack",
     priceCents: 3990,
     latas: 2,
     unit: ["2 pack", "2 packs"],
-    note: "Caixinha com 2 latas · R$ 39,90 provisório",
+    note: "Caixinha com 2 latas · usa 2 latas do saldo",
+    ativo: true,
+  },
+  {
+    // Kit Copo (dez/2026): Bling = composição 2x FERN-350 + 1x FERN-COPO.
+    // Saldo do Bling = quantos kits dá pra montar (latas e copos).
+    sku: "FERN-KIT-COPO",
+    name: "Kit Copo",
+    priceCents: 8990,
+    latas: 2,
+    unit: ["kit", "kits"],
+    note: "Copo + 2 latas + adesivos · lote de 100 copos",
+    ativo: true,
+  },
+  {
+    // Kit Praia (dez/2026): Bling = composição 1x FERN-350 + 1x
+    // FERN-PRAIA-ACESS (sacola, toalha, frisbee, adesivos).
+    sku: "FERN-KIT-PRAIA",
+    name: "Kit Praia",
+    priceCents: 19990,
+    latas: 1,
+    unit: ["kit", "kits"],
+    note: "Sacola, toalha, frisbee, 1 lata e adesivos · lote de 100",
     ativo: true,
   },
   {

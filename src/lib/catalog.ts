@@ -289,7 +289,11 @@ export const PRODUCTS: Product[] = [
     shipping: { weightKg: 0.74, widthCm: 10, heightCm: 16, lengthCm: 20 },
     // Lote de 100 kits (14/12). O Bling limita junto (2 latas + 1 copo).
     stockCap: 100,
-    stockComponents: [{ sku: "FERN-350", qty: 2 }],
+    // Baixa no Bling e saldo: 2 latas + 1 copo (o kit acaba no que faltar primeiro).
+    stockComponents: [
+      { sku: "FERN-350", qty: 2 },
+      { sku: "FERN-COPO", qty: 1 },
+    ],
     active: KITS_NO_AR,
   },
   {
@@ -348,7 +352,12 @@ export const PRODUCTS: Product[] = [
     shipping: { weightKg: 3, widthCm: 20, heightCm: 32, lengthCm: 20 },
     // Lote de 100 kits (14/12). O Bling limita junto (1 lata + acessórios).
     stockCap: 100,
-    stockComponents: [{ sku: "FERN-350", qty: 1 }],
+    // Baixa no Bling e saldo: 1 lata + 1 conjunto de acessórios (sacola,
+    // toalha, frisbee, adesivos).
+    stockComponents: [
+      { sku: "FERN-350", qty: 1 },
+      { sku: "FERN-PRAIA-ACESS", qty: 1 },
+    ],
     active: KITS_NO_AR,
   },
 ];
