@@ -228,8 +228,8 @@ export const PRODUCTS: Product[] = [
   {
     // KIT COPO (em teste, 09/12; R$ 89,90 desde 14/12): copo + 2 latas + adesivos. Sem foto ainda.
     // Só aparece no preview; no site oficial liga com NEXT_PUBLIC_KITS=1.
-    // FALTA antes de ir pro ar: cadastrar o SKU no Bling (com composição de
-    // 2 latas), medir a caixa e fotos.
+    // No Bling (14/12): composição 2x FERN-350 + 1x FERN-COPO (100 copos).
+    // FALTA antes de ir pro ar: fotos.
     sku: "FERN-KIT-COPO",
     slug: "kit-copo",
     position: 3,
@@ -247,16 +247,18 @@ export const PRODUCTS: Product[] = [
     priceCents: 8990,
     images: [{ src: null, alt: "Kit Copo Fernandito", placeholder: "Foto do kit copo" }],
     maxQty: 10,
-    // PROVISÓRIO (igual à caixa do kit pré-lançamento): 19 × 19 × 6,5 cm, 1,2 kg.
-    shipping: { weightKg: 1.2, widthCm: 19, heightCm: 6.5, lengthCm: 19 },
-    stockCap: null,
+    // Mesma caixa e peso do 2 Pack (confirmado em 14/12).
+    shipping: { weightKg: 0.74, widthCm: 10, heightCm: 16, lengthCm: 20 },
+    // Lote de 100 kits (14/12). O Bling limita junto (2 latas + 1 copo).
+    stockCap: 100,
     stockComponents: [{ sku: "FERN-350", qty: 2 }],
     active: KITS_NO_AR,
   },
   {
     // KIT PRAIA (em teste, 09/12): sacola, toalha, frisbee, 1 lata e
     // adesivos. Sem foto ainda. Só no preview (NEXT_PUBLIC_KITS=1 no oficial).
-    // FALTA antes de ir pro ar: SKU no Bling, medir/pesar o pacote e fotos.
+    // No Bling (14/12): composição 1x FERN-350 + 1x FERN-PRAIA-ACESS (100).
+    // FALTA antes de ir pro ar: fotos e a caixa de verdade.
     sku: "FERN-KIT-PRAIA",
     slug: "kit-praia",
     position: 4,
@@ -276,9 +278,11 @@ export const PRODUCTS: Product[] = [
     priceCents: 19990,
     images: [{ src: null, alt: "Kit Praia Fernandito", placeholder: "Foto do kit praia" }],
     maxQty: 5,
-    // PROVISÓRIO (medir o pacote de verdade): 35 × 30 × 10 cm, 1,5 kg.
-    shipping: { weightKg: 1.5, widthCm: 30, heightCm: 10, lengthCm: 35 },
-    stockCap: null,
+    // PROVISÓRIO (caixa ainda em aberto): tamanho de 4 caixinhas do 2 Pack,
+    // 2 em cima de 2 = 32 × 20 × 20 cm, ~3 kg. Trocar quando tiver a caixa.
+    shipping: { weightKg: 3, widthCm: 20, heightCm: 32, lengthCm: 20 },
+    // Lote de 100 kits (14/12). O Bling limita junto (1 lata + acessórios).
+    stockCap: 100,
     stockComponents: [{ sku: "FERN-350", qty: 1 }],
     active: KITS_NO_AR,
   },
