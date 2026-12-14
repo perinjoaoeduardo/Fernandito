@@ -56,6 +56,8 @@ const PIX_SIMULATED = MP_SIMULATED || (!IS_PRODUCTION && TOKEN.startsWith("TEST-
  *   TEST-… com TEST-…, APP_USR-… com APP_USR-…). Sem ela, fora de produção,
  *   aparece um formulário de teste simulado.
  * - `CARTAO_PARCELAS_MAX`: até quantas parcelas (padrão 3).
+ * - `CARTAO_TAXA_PCT`: taxa do Mercado Pago no cartão, em % (ex.: 4.98),
+ *   repassada pro cliente como acréscimo. Vazia ou 0 = sem acréscimo.
  */
 export function cartaoConfig(): CartaoConfig {
   const publicKey = process.env.MERCADOPAGO_PUBLIC_KEY?.trim() || "";
@@ -66,6 +68,12 @@ export function cartaoConfig(): CartaoConfig {
     ativo: ligado && pronto,
     publicKey,
     maxParcelas: Math.min(12, Math.max(1, Number(process.env.CARTAO_PARCELAS_MAX) || 3)),
+    // Aceita "4,98" ou "4.98"; fora de 0–20% vira 0 (erro de digitação não
+    // pode virar um acréscimo absurdo).
+    taxaPct: (() => {
+      const n = Number((process.env.CARTAO_TAXA_PCT ?? "").trim().replace(",", "."));
+      return n > 0 && n <= 20 ? n : 0;
+    })(),
   };
 }
 

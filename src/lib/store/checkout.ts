@@ -11,7 +11,7 @@ import {
   type ShippingOption,
 } from "@/lib/shipping";
 import { cartaoConfig, createCardPayment, createPixPayment, getPayment } from "@/lib/mercadopago";
-import { EM_ANALISE, motivoRecusa, type CartaoPagamento } from "@/lib/cartao";
+import { EM_ANALISE, motivoRecusa, totalNoCartao, type CartaoPagamento } from "@/lib/cartao";
 import { kvDel, kvGet, kvSAdd, kvSMembers, kvSRem, kvSetNX } from "@/lib/store/kv";
 import {
   getOrder,
@@ -342,6 +342,10 @@ export async function createCardOrder(
   }
   const { order, idemKey } = opened;
   const id = order.id;
+  // Taxa do cartão repassada: o total do pedido passa a ser o do cartão
+  // (é o que o Mercado Pago cobra e o que o webhook confere).
+  const acrescimoCents = totalNoCartao(order.totalCents, config.taxaPct) - order.totalCents;
+  order.totalCents += acrescimoCents;
   // Marca como cartão ANTES de cobrar: se a função cair no meio, o reenvio
   // com a mesma chave acha o pedido (e a cobrança usa a mesma chave no
   // Mercado Pago, que nunca cobra 2 vezes).
@@ -351,6 +355,7 @@ export async function createCardOrder(
     installments: card.installments,
     brand: card.paymentMethodId || null,
     lastFour: null,
+    acrescimoCents,
   };
   await saveOrder(order);
 
@@ -387,6 +392,7 @@ export async function createCardOrder(
     installments: payment.installments,
     brand: payment.brand,
     lastFour: payment.lastFour,
+    acrescimoCents,
   };
   console.info(
     `[pedido ${id}] cartão ${payment.status} (${payment.statusDetail}) · ${order.totalCents} centavos · ` +

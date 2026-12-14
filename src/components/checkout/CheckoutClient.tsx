@@ -17,7 +17,7 @@ import { useCart } from "@/components/cart/CartProvider";
 import { Field } from "@/components/checkout/Field";
 import { PixPayment } from "@/components/checkout/PixPayment";
 import { CartaoForm } from "@/components/checkout/CartaoForm";
-import type { CartaoConfig, CartaoPagamento } from "@/lib/cartao";
+import { totalNoCartao, type CartaoConfig, type CartaoPagamento } from "@/lib/cartao";
 import type { PublicOrder } from "@/lib/store/orders";
 import { Price } from "@/components/ui/Price";
 import { splitName } from "@/lib/catalog";
@@ -104,7 +104,7 @@ const EMPTY_ADDRESS: AddressForm = {
   uf: "",
 };
 
-const CARTAO_OFF: CartaoConfig = { ativo: false, publicKey: "", maxParcelas: 1 };
+const CARTAO_OFF: CartaoConfig = { ativo: false, publicKey: "", maxParcelas: 1, taxaPct: 0 };
 
 export function CheckoutClient({
   canSimulate = false,
@@ -178,6 +178,11 @@ export function CheckoutClient({
   const shipping = options?.find((option) => option.id === shippingId) ?? null;
   // Com cupom o frete sai de graça (o servidor confere de novo no Pix).
   const totalCents = cart.subtotalCents + (cupom ? 0 : (shipping?.priceCents ?? 0));
+  // No cartão o preço sobe com a taxa repassada (src/lib/cartao.ts); o
+  // servidor recalcula igual. Só vale no último passo, com Cartão marcado.
+  const totalCartao = totalNoCartao(totalCents, cartao.taxaPct);
+  const acrescimoVisivel =
+    step === 3 && cartao.ativo && metodo === "cartao" && !pixOrder ? totalCartao - totalCents : 0;
 
   // Itens pra cotação de frete (peso/dimensões por produto). Mudou o
   // carrinho depois de cotar → cota de novo.
@@ -523,7 +528,8 @@ export function CheckoutClient({
           locked={Boolean(pixOrder)}
           shipping={shipping}
           cupom={cupom}
-          totalCents={totalCents}
+          totalCents={totalCents + acrescimoVisivel}
+          acrescimoCents={acrescimoVisivel}
           recap={recap}
           onEdit={(i) => !pixOrder && goTo(i)}
           comCartao={cartao.ativo}
@@ -946,14 +952,18 @@ export function CheckoutClient({
                     <legend className="sr-only">Forma de pagamento</legend>
                     {(
                       [
-                        { id: "pix", titulo: "Pix", sub: "Aprovação na hora" },
+                        {
+                          id: "pix",
+                          titulo: "Pix",
+                          sub: `${formatBRL(totalCents)} · aprovação na hora`,
+                        },
                         {
                           id: "cartao",
                           titulo: "Cartão de crédito",
                           sub:
                             cartao.maxParcelas > 1
-                              ? `À vista ou em até ${cartao.maxParcelas}x`
-                              : "À vista",
+                              ? `${formatBRL(totalCartao)} · até ${cartao.maxParcelas}x`
+                              : `${formatBRL(totalCartao)} · à vista`,
                         },
                       ] as const
                     ).map((m) => {
@@ -1011,13 +1021,22 @@ export function CheckoutClient({
                       </NextButton>
                     </div>
                   ) : (
-                    <CartaoForm
-                      config={cartao}
-                      amountCents={totalCents}
-                      email={contact.email}
-                      cpf={onlyDigits(contact.cpf)}
-                      onPay={payCard}
-                    />
+                    <>
+                      {totalCartao > totalCents && (
+                        <p className="text-body opacity-75">
+                          No cartão o total fica {formatBRL(totalCartao)}: a taxa do cartão (
+                          {formatBRL(totalCartao - totalCents)}) é repassada. No Pix sai{" "}
+                          {formatBRL(totalCents)}.
+                        </p>
+                      )}
+                      <CartaoForm
+                        config={cartao}
+                        amountCents={totalCartao}
+                        email={contact.email}
+                        cpf={onlyDigits(contact.cpf)}
+                        onPay={payCard}
+                      />
+                    </>
                   )}
                   {payError && metodo === "pix" && (
                     <p role="alert" className="text-body text-red-700">
@@ -1604,6 +1623,7 @@ function SummaryCard({
   shipping,
   cupom = null,
   totalCents,
+  acrescimoCents = 0,
   recap,
   onEdit,
   expanded = false,
@@ -1614,6 +1634,8 @@ function SummaryCard({
   /** Cupom de frete grátis aplicado. */
   cupom?: string | null;
   totalCents: number;
+  /** Acréscimo do cartão (já somado no total), quando Cartão está marcado. */
+  acrescimoCents?: number;
   recap: { label: string; value: string }[];
   onEdit: (index: number) => void;
   /** Celular, no pagamento: tudo aberto, como no computador. */
@@ -1689,6 +1711,12 @@ function SummaryCard({
             )}
           </dd>
         </div>
+        {acrescimoCents > 0 && (
+          <div className="flex justify-between gap-4">
+            <dt className="opacity-75">Taxa do cartão</dt>
+            <dd className="tabular-nums">{formatBRL(acrescimoCents)}</dd>
+          </div>
+        )}
       </dl>
       {/* No computador o total fecha a conta, embaixo (no celular ele já
           está no topo, junto do "Ver resumo"). */}

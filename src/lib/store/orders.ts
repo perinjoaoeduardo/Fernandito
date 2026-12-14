@@ -99,6 +99,8 @@ export type CardInfo = {
   /** Bandeira (visa, master, elo…). */
   brand: string | null;
   lastFour: string | null;
+  /** Acréscimo do cartão (taxa repassada), já somado no `totalCents`. */
+  acrescimoCents?: number;
 };
 
 // Pedido fica guardado 1 ano (o pago vai pro Bling no Prompt #3).
@@ -191,6 +193,7 @@ export function publicOrder(order: StoredOrder) {
           installments: order.card.installments,
           brand: order.card.brand,
           lastFour: order.card.lastFour,
+          acrescimoCents: order.card.acrescimoCents ?? 0,
         }
       : null,
     manualPix: order.manualPix ?? false,

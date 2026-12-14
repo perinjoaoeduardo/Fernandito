@@ -13,7 +13,21 @@ export type CartaoConfig = {
   publicKey: string;
   /** Máximo de parcelas oferecidas. */
   maxParcelas: number;
+  /** Taxa do Mercado Pago no cartão (%), repassada pro cliente. 0 = sem acréscimo. */
+  taxaPct: number;
 };
+
+/**
+ * Valor no cartão: o preço do Pix + a taxa do Mercado Pago repassada. A conta
+ * é `base ÷ (1 − taxa)` (não `base × (1 + taxa)`), pra que, depois que o
+ * Mercado Pago tira a taxa dele, sobre o mesmo que o preço do Pix. Ex.: taxa
+ * 4,98% → R$ 100,00 vira R$ 105,25. Juros de parcelamento vêm por cima, por
+ * conta do cliente (o Mercado Pago mostra na hora de escolher as parcelas).
+ */
+export function totalNoCartao(baseCents: number, taxaPct: number) {
+  if (!(taxaPct > 0) || taxaPct >= 50) return baseCents;
+  return Math.ceil(baseCents / (1 - taxaPct / 100));
+}
 
 /** Dados que o formulário de cartão (Brick do Mercado Pago) devolve. */
 export type CartaoPagamento = {

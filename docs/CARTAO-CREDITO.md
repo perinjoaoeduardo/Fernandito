@@ -66,6 +66,14 @@ parcelamento"):
 - **Parcelamento**: deixar "juros por conta do comprador" (sem custo pra gente).
   "Sem juros" sai do nosso bolso.
 - O site oferece até `CARTAO_PARCELAS_MAX` parcelas (padrão **3**).
+- **Taxa repassada pro cliente** (decidido em 14/12): `CARTAO_TAXA_PCT` = a taxa
+  do Mercado Pago no cartão (ex.: `4.98` pra "dinheiro na hora"). O preço no
+  cartão vira `preço do Pix ÷ (1 − taxa)`: R$ 100 → R$ 105,25. Assim, depois que
+  o Mercado Pago tira a taxa, sobra o mesmo que no Pix. O checkout mostra os dois
+  valores, o resumo ganha a linha "Taxa do cartão" e no Bling ela entra como
+  "outras despesas" (produtos ficam com o preço de tabela). Vazia ou 0 = sem
+  acréscimo. Diferenciar preço por forma de pagamento é permitido (Lei
+  13.455/2017), desde que fique claro antes de pagar.
 
 ### 3.3 Credenciais de PRODUÇÃO (só no dia de ligar)
 

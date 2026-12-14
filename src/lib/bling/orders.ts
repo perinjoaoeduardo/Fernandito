@@ -442,6 +442,9 @@ async function createSalesOrder(order: StoredOrder) {
           cep: address.cep,
         },
       },
+      // Acréscimo do cartão (taxa repassada) entra como "outras despesas":
+      // os produtos ficam com o preço de tabela e o total bate com o pago.
+      ...(order.card?.acrescimoCents ? { outrasDespesas: reais(order.card.acrescimoCents) } : {}),
       parcelas: [
         {
           dataVencimento: date,
@@ -459,6 +462,9 @@ async function createSalesOrder(order: StoredOrder) {
         (order.note ? `RECADO DO CLIENTE: ${order.note}\n\n` : "") +
         `Site #${order.id} · ${pagamentoTexto(order)} · pago em ${order.paidAt ?? "-"} · ` +
         `frete ${shipping.id} (${shipping.source})` +
+        (order.card?.acrescimoCents
+          ? ` · acréscimo do cartão R$ ${reais(order.card.acrescimoCents).toFixed(2).replace(".", ",")}`
+          : "") +
         (order.cupom
           ? ` · CUPOM ${order.cupom}: frete grátis (custaria R$ ${reais(
               order.freteDescontoCents ?? 0,
