@@ -584,6 +584,10 @@ body:has([data-pix-page]) [data-cart-ui] {
   -webkit-text-fill-color: #243022 !important;
   transition: background-color 9999s ease-out 0s;
 }
+.mp-cartao input,
+.mp-cartao select {
+  background-color: #ffffff !important;
+}
 .mp-cartao button[type="submit"] {
   width: 100% !important;
   min-height: 3.25rem;

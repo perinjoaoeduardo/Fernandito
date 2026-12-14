@@ -161,9 +161,12 @@ function MercadoPagoBrick({
               style: {
                 theme: "default",
                 customVariables: {
-                  baseColor: "#6c7d4f",
+                  // baseColor = botão "Pagar": verde-escuro, igual ao do Pix.
+                  baseColor: "#243022",
                   baseColorFirstVariant: "#405139",
-                  baseColorSecondVariant: "#243022",
+                  baseColorSecondVariant: "#6c7d4f",
+                  // Sem o recuo próprio do formulário: alinha com o resto da etapa.
+                  formPadding: "0px",
                   textPrimaryColor: "#243022",
                   textSecondaryColor: "#405139",
                   inputBackgroundColor: "#ffffff",
