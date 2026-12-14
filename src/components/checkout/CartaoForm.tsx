@@ -282,37 +282,12 @@ function SimulatedCard({
           <span>12/30</span>
         </div>
       </div>
-      <fieldset className="grid gap-2">
-        <legend className="text-label mb-1.5 tracking-[0.12em] uppercase opacity-70">
-          Parcelas
-        </legend>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {Array.from({ length: config.maxParcelas }, (_, i) => i + 1).map((n) => (
-            <label
-              key={n}
-              className={clsx(
-                "flex cursor-pointer flex-col rounded-2xl border-2 px-3.5 py-2.5 transition-colors",
-                parcelas === n
-                  ? "border-fernandito-verde-claro bg-fernandito-verde-claro/15"
-                  : "border-fernandito-verde-escuro/12 hover:border-fernandito-verde-claro/60 bg-white/40",
-              )}
-            >
-              <input
-                type="radio"
-                name="parcelas"
-                value={n}
-                checked={parcelas === n}
-                onChange={() => setParcelas(n)}
-                className="sr-only"
-              />
-              <span className="font-bold">{n === 1 ? "À vista" : `${n}x`}</span>
-              <span className="text-label tracking-[0.04em] tabular-nums opacity-70">
-                {formatBRL(n === 1 ? amountCents : Math.ceil(amountCents / n))}
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <ParcelasSelect
+        max={config.maxParcelas}
+        amountCents={amountCents}
+        value={parcelas}
+        onChange={setParcelas}
+      />
       <fieldset className="grid gap-2">
         <legend className="text-label mb-1.5 tracking-[0.12em] uppercase opacity-70">
           Resultado do teste
@@ -349,5 +324,128 @@ function SimulatedCard({
         {busy ? "Processando…" : `Pagar ${formatBRL(amountCents)}`}
       </button>
     </form>
+  );
+}
+
+const parcelaTexto = (n: number, amountCents: number) =>
+  n === 1
+    ? `À vista · ${formatBRL(amountCents)}`
+    : `${n}x de ${formatBRL(Math.ceil(amountCents / n))}`;
+
+/**
+ * Seletor de parcelas do formulário de teste: abre uma lista no estilo do
+ * site (não o menu do sistema). Teclado: setas, Enter e Esc.
+ */
+function ParcelasSelect({
+  max,
+  amountCents,
+  value,
+  onChange,
+}: {
+  max: number;
+  amountCents: number;
+  value: number;
+  onChange: (n: number) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(value);
+  const root = useRef<HTMLDivElement>(null);
+  const labelId = useId();
+  const listId = useId();
+  const options = Array.from({ length: max }, (_, i) => i + 1);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
+
+  const choose = (n: number) => {
+    onChange(n);
+    setOpen(false);
+  };
+
+  return (
+    <div ref={root} className="relative grid gap-1.5">
+      <span id={labelId} className="text-label tracking-[0.12em] uppercase opacity-70">
+        Parcelas
+      </span>
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-labelledby={labelId}
+        onClick={() => {
+          setActive(value);
+          setOpen((o) => !o);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") return setOpen(false);
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            if (!open) {
+              setActive(value);
+              return setOpen(true);
+            }
+            const step = event.key === "ArrowDown" ? 1 : -1;
+            setActive((a) => Math.min(max, Math.max(1, a + step)));
+          }
+          if ((event.key === "Enter" || event.key === " ") && open) {
+            event.preventDefault();
+            choose(active);
+          }
+        }}
+        className={clsx(
+          "flex h-12 w-full min-w-0 items-center justify-between gap-3 rounded-2xl border-2 bg-white/60 px-4 text-left tabular-nums transition-colors",
+          open ? "border-fernandito-verde-claro" : "border-fernandito-verde-escuro/15",
+        )}
+      >
+        <span className="truncate">{parcelaTexto(value, amountCents)}</span>
+        <svg
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          className={clsx("h-5 w-5 shrink-0 transition-transform", open && "rotate-180")}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      {open && (
+        <ul
+          id={listId}
+          role="listbox"
+          aria-labelledby={labelId}
+          className="bg-fernandito-off-white border-fernandito-verde-escuro/12 absolute top-full right-0 left-0 z-20 mt-2 overflow-hidden rounded-2xl border-2 py-1.5 shadow-[0_14px_30px_rgba(20,28,18,0.18)]"
+        >
+          {options.map((n) => (
+            <li
+              key={n}
+              role="option"
+              aria-selected={n === value}
+              onPointerEnter={() => setActive(n)}
+              onClick={() => choose(n)}
+              className={clsx(
+                "flex cursor-pointer items-center justify-between gap-3 px-4 py-2.5 tabular-nums",
+                n === active && "bg-fernandito-verde-claro/15",
+                n === value && "font-bold",
+              )}
+            >
+              <span>{n === 1 ? "À vista" : `${n}x`}</span>
+              <span className="opacity-75">
+                {formatBRL(n === 1 ? amountCents : Math.ceil(amountCents / n))}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
