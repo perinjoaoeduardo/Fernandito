@@ -305,8 +305,7 @@ export const PRODUCTS: Product[] = [
     badge: "Novo · Kit Praia",
     teaserCta: "Ver o kit praia",
     contentsTitle: "O que vem no kit",
-    description:
-      "Tudo pro dia de praia: sacola, toalha, frisbee e um Fernandito gelado. Cadeira não inclusa.",
+    description: "Tudo pro dia de praia: sacola, toalha, frisbee e um Fernandito gelado.",
     contents: [
       { icon: "bag", qty: "1", label: "sacola" },
       { icon: "towel", qty: "1", label: "toalha de praia" },
@@ -329,7 +328,7 @@ export const PRODUCTS: Product[] = [
       },
       {
         src: "/images/kit-praia/kit-praia-cadeira.jpg",
-        alt: "Toalha Fernandito numa cadeira de praia, com a sacola, o frisbee e a lata (cadeira não inclusa)",
+        alt: "Toalha Fernandito numa cadeira de praia, com a sacola, o frisbee e a lata",
         placeholder: "Foto: toalha na cadeira",
       },
       {
@@ -339,7 +338,7 @@ export const PRODUCTS: Product[] = [
       },
       {
         src: "/images/kit-praia/kit-praia-lata-cadeira.jpg",
-        alt: "Lata de Fernandito no braço da cadeira de praia, com a toalha atrás (cadeira não inclusa)",
+        alt: "Lata de Fernandito no braço da cadeira de praia, com a toalha atrás",
         placeholder: "Foto: lata na cadeira",
       },
     ],
