@@ -445,7 +445,19 @@ export async function createCardOrder(
  */
 export async function cancelTestOrder(orderId: string) {
   const order = await getOrder(orderId);
-  if (!order || !order.simulated || order.status !== "pending") return null;
+  if (!order || !order.simulated) return null;
+  if (order.status === "paid") {
+    // Teste "aprovado": o pago não volta atrás, então fica como estornado
+    // (sai da fila de nota/etiqueta e devolve as unidades), como o
+    // &acao=estornar de /api/loja/confirmar.
+    if (order.refundedAt) return null;
+    await releaseStock(orderId, true).catch(() => {});
+    await kvSRem("fulfill:queue", orderId);
+    await saveOrder({ ...order, refundedAt: new Date().toISOString() });
+    console.info(`[pedido ${orderId}] pedido de teste (pago) estornado no painel`);
+    return order;
+  }
+  if (order.status !== "pending") return null;
   await saveOrder({ ...order, status: "cancelled" });
   await releaseStock(orderId).catch(() => {});
   await kvSRem(OPEN_SET, orderId);

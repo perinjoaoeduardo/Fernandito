@@ -1030,7 +1030,7 @@ export default async function PainelPage(props: PageProps<"/painel">) {
   const acoes = ({ order: o, f }: Row) => (
     <div className="flex flex-wrap items-center gap-2 lg:justify-end">
       {/* Teste do site de teste (nada cobrado) que ficou aguardando. */}
-      {o.simulated && o.status === "pending" && (
+      {o.simulated && (o.status === "pending" || (o.status === "paid" && !o.refundedAt)) && (
         <form action={cancelarTeste}>
           <input type="hidden" name="id" value={o.id} />
           <input type="hidden" name="back" value={href({})} />
