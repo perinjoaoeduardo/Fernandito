@@ -69,10 +69,9 @@ export function cartaoConfig(): CartaoConfig {
   // Produção: só com chave pública e token de produção (nunca o simulado).
   const pronto = IS_PRODUCTION ? Boolean(publicKey && TOKEN.startsWith("APP_USR-")) : true;
   return {
-    // 14/12: decidido deixar o cartão SÓ no teste (preview). No site oficial
-    // fica desligado mesmo com CARTAO_CREDITO=1; pra ligar, tirar o
-    // `!IS_PRODUCTION` daqui (ver docs/CARTAO-CREDITO.md).
-    ativo: ligado && pronto && !IS_PRODUCTION,
+    // No ar no site oficial desde 14/12 (com CARTAO_CREDITO=1 e a chave
+    // pública de produção na Vercel). Pra desligar: apagar CARTAO_CREDITO.
+    ativo: ligado && pronto,
     publicKey,
     maxParcelas: Math.min(
       12,
