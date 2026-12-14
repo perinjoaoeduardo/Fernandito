@@ -369,7 +369,7 @@ function ParcelasSelect({
   };
 
   return (
-    <div ref={root} className="relative grid gap-1.5">
+    <div ref={root} className="grid gap-1.5">
       <span id={labelId} className="text-label tracking-[0.12em] uppercase opacity-70">
         Parcelas
       </span>
@@ -423,7 +423,9 @@ function ParcelasSelect({
           id={listId}
           role="listbox"
           aria-labelledby={labelId}
-          className="bg-fernandito-off-white border-fernandito-verde-escuro/12 absolute top-full right-0 left-0 z-20 mt-2 overflow-hidden rounded-2xl border-2 py-1.5 shadow-[0_14px_30px_rgba(20,28,18,0.18)]"
+          // Abre "empurrando" o resto (não flutua): o quadro do checkout
+          // corta o que passa da borda, e assim nenhuma opção some.
+          className="border-fernandito-verde-escuro/12 divide-fernandito-verde-escuro/8 divide-y overflow-hidden rounded-2xl border-2 bg-white/70"
         >
           {options.map((n) => (
             <li
@@ -433,14 +435,35 @@ function ParcelasSelect({
               onPointerEnter={() => setActive(n)}
               onClick={() => choose(n)}
               className={clsx(
-                "flex cursor-pointer items-center justify-between gap-3 px-4 py-2.5 tabular-nums",
+                "flex cursor-pointer items-center gap-3 px-4 py-3 tabular-nums transition-colors",
                 n === active && "bg-fernandito-verde-claro/15",
-                n === value && "font-bold",
               )}
             >
-              <span>{n === 1 ? "À vista" : `${n}x`}</span>
-              <span className="opacity-75">
-                {formatBRL(n === 1 ? amountCents : Math.ceil(amountCents / n))}
+              <span
+                aria-hidden="true"
+                className={clsx(
+                  "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
+                  n === value
+                    ? "border-fernandito-verde-claro bg-fernandito-verde-claro text-fernandito-off-white"
+                    : "border-fernandito-verde-escuro/20",
+                )}
+              >
+                {n === value && (
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="h-3 w-3"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={3.5}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="m5 12 5 5 9-10" />
+                  </svg>
+                )}
+              </span>
+              <span className={clsx("flex-1", n === value && "font-bold")}>
+                {parcelaTexto(n, amountCents)}
               </span>
             </li>
           ))}
