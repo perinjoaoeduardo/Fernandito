@@ -37,6 +37,8 @@ export type Product = {
   name: string;
   /** Descrição curta, uma frase. */
   description: string;
+  /** Linha curta embaixo do nome no cartão da Loja (sem ela: a lista de `contents`). */
+  cardLine?: string;
   /** O que vem dentro (lista curta, mostrada na página de compra). */
   /** `qty` vazio = sem número (ex.: "adesivos"). */
   contents: { icon: ContentIcon; qty: string; label: string }[];
@@ -242,6 +244,7 @@ export const PRODUCTS: Product[] = [
     // Fotos no ar (teste) desde 14/12. Pronto pra ir pro oficial.
     sku: "FERN-KIT-COPO",
     slug: "kit-copo",
+    cardLine: "Copo + 2 latas 350ml",
     position: 3,
     shortName: "Kit Copo",
     name: "Kit Copo Fernandito",
@@ -302,6 +305,7 @@ export const PRODUCTS: Product[] = [
     // FALTA antes de ir pro ar: a caixa de verdade (fotos no ar no teste desde 14/12).
     sku: "FERN-KIT-PRAIA",
     slug: "kit-praia",
+    cardLine: "Sacola, toalha, frisbee e lata",
     position: 4,
     shortName: "Kit Praia",
     name: "Kit Praia Fernandito",
