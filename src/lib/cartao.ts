@@ -48,6 +48,7 @@ export function cartaoStatusLabel(status: string) {
     case "in_process":
     case "pending":
     case "authorized":
+    case "processing":
       return "Em análise";
     case "rejected":
       return "Recusado";

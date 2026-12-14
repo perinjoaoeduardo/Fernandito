@@ -71,8 +71,14 @@ export function cartaoConfig(): CartaoConfig {
     // Aceita "4,98" ou "4.98"; fora de 0–20% vira 0 (erro de digitação não
     // pode virar um acréscimo absurdo).
     taxaPct: (() => {
-      const n = Number((process.env.CARTAO_TAXA_PCT ?? "").trim().replace(",", "."));
-      return n > 0 && n <= 20 ? n : 0;
+      const raw = (process.env.CARTAO_TAXA_PCT ?? "").trim();
+      const n = Number(raw.replace("%", "").replace(",", ".").trim());
+      if (n > 0 && n <= 20) return n;
+      if (raw && raw !== "0")
+        console.warn(
+          `[cartão] CARTAO_TAXA_PCT="${raw}" inválida (use ex.: 4.98): cartão SEM acréscimo`,
+        );
+      return 0;
     })(),
   };
 }
@@ -134,6 +140,7 @@ export async function createCardPayment(input: {
   }
 
   const [firstName, ...rest] = input.name.trim().split(/\s+/);
+  // Sem resposta (tempo esgotado, conexão caiu): a cobrança PODE ter passado.
   const response = await fetch(`${API}/v1/payments`, {
     method: "POST",
     headers: {
@@ -175,10 +182,15 @@ export async function createCardPayment(input: {
     }),
     cache: "no-store",
     signal: AbortSignal.timeout(40000),
+  }).catch((error: Error) => {
+    throw new CardAmbiguousError(`sem resposta do Mercado Pago: ${error.message}`);
   });
   const data = (await response.json().catch(() => null)) as MpPaymentResponse | null;
   if (!data?.id) {
-    throw new Error(`Mercado Pago ${response.status}: ${data?.message ?? "sem detalhes"}`);
+    const detail = `Mercado Pago ${response.status}: ${data?.message ?? "sem detalhes"}`;
+    // 5xx ou resposta ilegível: não dá pra saber se cobrou.
+    if (response.status >= 500 || !data) throw new CardAmbiguousError(detail);
+    throw new Error(detail);
   }
   return {
     id: String(data.id),
@@ -191,6 +203,30 @@ export async function createCardPayment(input: {
     // sem e-mail, fora do faturado), mesmo com o Bling ligado no preview.
     simulated: TOKEN.startsWith("TEST-"),
   };
+}
+
+/** Erro na cobrança sem saber se o cartão foi cobrado (conferir depois). */
+export class CardAmbiguousError extends Error {}
+
+/**
+ * Pagamento de cartão de um pedido, procurado pelo número do pedido
+ * (`external_reference`): pra quando a cobrança ficou sem resposta e o
+ * pedido não tem o id do pagamento. O mais recente; null = nenhum.
+ */
+export async function findPaymentByReference(orderId: string) {
+  if (!TOKEN) return null;
+  const response = await fetch(
+    `${API}/v1/payments/search?external_reference=${encodeURIComponent(orderId)}&sort=date_created&criteria=desc`,
+    {
+      headers: { Authorization: `Bearer ${TOKEN}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(15000),
+    },
+  );
+  if (!response.ok) throw new Error(`Mercado Pago ${response.status} ao procurar o pagamento`);
+  const data = (await response.json()) as { results?: MpPaymentResponse[] };
+  const found = data.results?.find((p) => p.id && p.external_reference === orderId);
+  return found?.id ? String(found.id) : null;
 }
 
 export class PaymentUnavailableError extends Error {
