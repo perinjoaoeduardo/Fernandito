@@ -61,7 +61,11 @@ const PIX_SIMULATED = MP_SIMULATED || (!IS_PRODUCTION && TOKEN.startsWith("TEST-
  */
 export function cartaoConfig(): CartaoConfig {
   const publicKey = process.env.MERCADOPAGO_PUBLIC_KEY?.trim() || "";
-  const ligado = process.env.CARTAO_CREDITO?.trim() === "1";
+  // Fora do site oficial (preview/local) o cartão já vem ligado, com o
+  // formulário de teste (sem chave pública: nada é cobrado), taxa 4,98% e
+  // até 6x, sem precisar de variável. `CARTAO_CREDITO=0` desliga no teste.
+  const env = process.env.CARTAO_CREDITO?.trim();
+  const ligado = env === "1" || (!IS_PRODUCTION && env !== "0");
   // Produção: só com chave pública e token de produção (nunca o simulado).
   const pronto = IS_PRODUCTION ? Boolean(publicKey && TOKEN.startsWith("APP_USR-")) : true;
   return {
@@ -70,11 +74,14 @@ export function cartaoConfig(): CartaoConfig {
     // `!IS_PRODUCTION` daqui (ver docs/CARTAO-CREDITO.md).
     ativo: ligado && pronto && !IS_PRODUCTION,
     publicKey,
-    maxParcelas: Math.min(12, Math.max(1, Number(process.env.CARTAO_PARCELAS_MAX) || 3)),
+    maxParcelas: Math.min(
+      12,
+      Math.max(1, Number(process.env.CARTAO_PARCELAS_MAX) || (IS_PRODUCTION ? 3 : 6)),
+    ),
     // Aceita "4,98" ou "4.98"; fora de 0–20% vira 0 (erro de digitação não
     // pode virar um acréscimo absurdo).
     taxaPct: (() => {
-      const raw = (process.env.CARTAO_TAXA_PCT ?? "").trim();
+      const raw = (process.env.CARTAO_TAXA_PCT ?? (IS_PRODUCTION ? "" : "4.98")).trim();
       const n = Number(raw.replace("%", "").replace(",", ".").trim());
       if (n > 0 && n <= 20) return n;
       if (raw && raw !== "0")
@@ -114,7 +121,10 @@ export async function createCardPayment(input: {
   idempotencyKey: string;
 }): Promise<CardPayment> {
   if (!TOKEN || input.card.token.startsWith("sim-")) {
-    if (IS_PRODUCTION || TOKEN) {
+    // Fora do site oficial e sem chave pública, o formulário é o de teste:
+    // aceita o cartão simulado mesmo com o token do Pix configurado.
+    const formularioDeTeste = !IS_PRODUCTION && !process.env.MERCADOPAGO_PUBLIC_KEY?.trim();
+    if (IS_PRODUCTION || (TOKEN && !formularioDeTeste)) {
       // Token de teste simulado com credencial real configurada: recusa.
       if (TOKEN)
         throw new Error("Cartão de teste simulado não vale com credencial do Mercado Pago");
