@@ -17,6 +17,7 @@ import { useCart } from "@/components/cart/CartProvider";
 import { Field } from "@/components/checkout/Field";
 import { PixPayment } from "@/components/checkout/PixPayment";
 import { CartaoForm } from "@/components/checkout/CartaoForm";
+import { CreditCardIcon, PixIcon } from "@/components/ui/icons";
 import { totalNoCartao, type CartaoConfig, type CartaoPagamento } from "@/lib/cartao";
 import type { PublicOrder } from "@/lib/store/orders";
 import { Price } from "@/components/ui/Price";
@@ -952,18 +953,15 @@ export function CheckoutClient({
                     <legend className="sr-only">Forma de pagamento</legend>
                     {(
                       [
-                        {
-                          id: "pix",
-                          titulo: "Pix",
-                          sub: `${formatBRL(totalCents)} · aprovação na hora`,
-                        },
+                        { id: "pix", titulo: "Pix", sub: formatBRL(totalCents), Icon: PixIcon },
                         {
                           id: "cartao",
-                          titulo: "Cartão de crédito",
+                          titulo: "Cartão",
                           sub:
                             cartao.maxParcelas > 1
                               ? `${formatBRL(totalCartao)} · até ${cartao.maxParcelas}x`
-                              : `${formatBRL(totalCartao)} · à vista`,
+                              : formatBRL(totalCartao),
+                          Icon: CreditCardIcon,
                         },
                       ] as const
                     ).map((m) => {
@@ -972,7 +970,7 @@ export function CheckoutClient({
                         <label
                           key={m.id}
                           className={clsx(
-                            "duration-base ease-out-standard flex cursor-pointer items-center gap-4 rounded-2xl border-2 px-4 py-4 transition-[background-color,border-color,transform] hover:-translate-y-0.5",
+                            "duration-base ease-out-standard flex cursor-pointer items-center gap-3 rounded-2xl border-2 px-4 py-4 transition-[background-color,border-color,transform] hover:-translate-y-0.5",
                             selected
                               ? "border-fernandito-verde-claro bg-fernandito-verde-claro/15"
                               : "border-fernandito-verde-escuro/12 hover:border-fernandito-verde-claro/60 bg-white/40",
@@ -1002,9 +1000,12 @@ export function CheckoutClient({
                               )}
                             />
                           </span>
-                          <span className="flex flex-col">
+                          <m.Icon className="h-6 w-6 shrink-0 opacity-80" />
+                          <span className="flex min-w-0 flex-col">
                             <span className="font-bold">{m.titulo}</span>
-                            <span className="text-label tracking-[0.04em] opacity-70">{m.sub}</span>
+                            <span className="text-label tracking-[0.02em] whitespace-nowrap tabular-nums opacity-70">
+                              {m.sub}
+                            </span>
                           </span>
                         </label>
                       );
@@ -1012,31 +1013,19 @@ export function CheckoutClient({
                   </fieldset>
 
                   {metodo === "pix" ? (
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                      <p className="text-body opacity-75">
-                        O QR code aparece na próxima tela e vale 30 minutos.
-                      </p>
+                    <div className="flex sm:justify-end">
                       <NextButton onClick={() => void pay()} disabled={paying || soldOut}>
                         {paying ? "Gerando Pix…" : `Gerar Pix de ${formatBRL(totalCents)}`}
                       </NextButton>
                     </div>
                   ) : (
-                    <>
-                      {totalCartao > totalCents && (
-                        <p className="text-body opacity-75">
-                          No cartão o total fica {formatBRL(totalCartao)}: a taxa do cartão (
-                          {formatBRL(totalCartao - totalCents)}) é repassada. No Pix sai{" "}
-                          {formatBRL(totalCents)}.
-                        </p>
-                      )}
-                      <CartaoForm
-                        config={cartao}
-                        amountCents={totalCartao}
-                        email={contact.email}
-                        cpf={onlyDigits(contact.cpf)}
-                        onPay={payCard}
-                      />
-                    </>
+                    <CartaoForm
+                      config={cartao}
+                      amountCents={totalCartao}
+                      email={contact.email}
+                      cpf={onlyDigits(contact.cpf)}
+                      onPay={payCard}
+                    />
                   )}
                   {payError && metodo === "pix" && (
                     <p role="alert" className="text-body text-red-700">
