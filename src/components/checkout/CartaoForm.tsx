@@ -272,7 +272,7 @@ function SimulatedCard({
       <p className="text-label rounded-2xl border-2 border-dashed border-amber-700/40 bg-amber-200/30 px-4 py-3 tracking-[0.04em] text-amber-900">
         Modo de teste: nenhum cartão é cobrado. Escolhe o resultado pra ver cada tela.
       </p>
-      <div className="from-fernandito-verde-medio to-fernandito-verde-escuro text-fernandito-off-white relative aspect-[1.6] w-full max-w-[20rem] overflow-hidden rounded-2xl bg-gradient-to-br p-5 shadow-[0_18px_40px_rgba(20,28,18,0.35)]">
+      <div className="from-fernandito-verde-medio to-fernandito-verde-escuro text-fernandito-off-white relative mx-auto mb-2 aspect-[1.6] w-full max-w-[20rem] overflow-hidden rounded-2xl bg-gradient-to-br p-5 shadow-[0_8px_18px_rgba(20,28,18,0.18)]">
         <p className="text-label tracking-[0.16em] uppercase opacity-70">Cartão de teste</p>
         <p className="mt-8 font-mono text-[1.15rem] tracking-[0.12em] tabular-nums">
           4242 4242 4242 4242
@@ -282,22 +282,37 @@ function SimulatedCard({
           <span>12/30</span>
         </div>
       </div>
-      <label className="grid gap-1.5">
-        <span className="text-label tracking-[0.12em] uppercase opacity-70">Parcelas</span>
-        <select
-          value={parcelas}
-          onChange={(e) => setParcelas(Number(e.target.value))}
-          className="border-fernandito-verde-escuro/15 h-12 w-full min-w-0 rounded-2xl border-2 bg-white/60 px-4"
-        >
+      <fieldset className="grid gap-2">
+        <legend className="text-label mb-1.5 tracking-[0.12em] uppercase opacity-70">
+          Parcelas
+        </legend>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {Array.from({ length: config.maxParcelas }, (_, i) => i + 1).map((n) => (
-            <option key={n} value={n}>
-              {n === 1
-                ? `À vista · ${formatBRL(amountCents)}`
-                : `${n}x de ${formatBRL(Math.ceil(amountCents / n))} (+ juros do cartão)`}
-            </option>
+            <label
+              key={n}
+              className={clsx(
+                "flex cursor-pointer flex-col rounded-2xl border-2 px-3.5 py-2.5 transition-colors",
+                parcelas === n
+                  ? "border-fernandito-verde-claro bg-fernandito-verde-claro/15"
+                  : "border-fernandito-verde-escuro/12 hover:border-fernandito-verde-claro/60 bg-white/40",
+              )}
+            >
+              <input
+                type="radio"
+                name="parcelas"
+                value={n}
+                checked={parcelas === n}
+                onChange={() => setParcelas(n)}
+                className="sr-only"
+              />
+              <span className="font-bold">{n === 1 ? "À vista" : `${n}x`}</span>
+              <span className="text-label tracking-[0.04em] tabular-nums opacity-70">
+                {formatBRL(n === 1 ? amountCents : Math.ceil(amountCents / n))}
+              </span>
+            </label>
           ))}
-        </select>
-      </label>
+        </div>
+      </fieldset>
       <fieldset className="grid gap-2">
         <legend className="text-label mb-1.5 tracking-[0.12em] uppercase opacity-70">
           Resultado do teste

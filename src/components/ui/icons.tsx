@@ -156,3 +156,27 @@ export function CookieIcon({ className = "h-5 w-5" }: IconProps) {
     </svg>
   );
 }
+
+/** Pix (losango de 4 peças, forma simplificada do símbolo). */
+export function PixIcon({ className = "h-6 w-6" }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      <g transform="rotate(45 12 12)">
+        <rect x="4.2" y="4.2" width="6.9" height="6.9" rx="1.7" />
+        <rect x="12.9" y="4.2" width="6.9" height="6.9" rx="1.7" />
+        <rect x="4.2" y="12.9" width="6.9" height="6.9" rx="1.7" />
+        <rect x="12.9" y="12.9" width="6.9" height="6.9" rx="1.7" />
+      </g>
+    </svg>
+  );
+}
+
+/** Cartão de crédito. */
+export function CreditCardIcon({ className = "h-6 w-6" }: IconProps) {
+  return (
+    <svg {...strokeProps} className={className}>
+      <rect x="2.5" y="5" width="19" height="14" rx="2.5" />
+      <path d="M2.5 9.5h19M6.5 15h4" />
+    </svg>
+  );
+}

@@ -109,6 +109,15 @@ http
       return send(res, 200, { data });
     }
     if (p === "/depositos") return send(res, 200, { data: [{ id: 7, padrao: true }] });
+    // Formas de pagamento (tipo 17 = Pix, 3 = cartão de crédito, como na NF-e).
+    if (p === "/formas-pagamentos")
+      return send(res, 200, {
+        data: [
+          { id: 11, descricao: "Dinheiro", tipoPagamento: 1 },
+          { id: 17, descricao: "Pix", tipoPagamento: 17 },
+          { id: 33, descricao: "Cartão de crédito", tipoPagamento: 3 },
+        ],
+      });
     if (p === "/estoques" && req.method === "POST") {
       baixas.push(body);
       return send(res, 201, { data: { id: nextId++ } });
