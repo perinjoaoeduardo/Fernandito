@@ -15,7 +15,7 @@ export type ProductImage = {
 };
 
 /** Ícone do cartão "O que vem no kit" (ver `ContentIconView`). */
-export type ContentIcon = "can" | "cup" | "sticker";
+export type ContentIcon = "can" | "cup" | "sticker" | "bag" | "towel" | "disc";
 
 export type Product = {
   sku: string;
@@ -38,6 +38,7 @@ export type Product = {
   /** Descrição curta, uma frase. */
   description: string;
   /** O que vem dentro (lista curta, mostrada na página de compra). */
+  /** `qty` vazio = sem número (ex.: "adesivos"). */
   contents: { icon: ContentIcon; qty: string; label: string }[];
   priceCents: number;
   /** Promoção com hora pra acabar (src/lib/promo.ts). Vale no site e no Pix. */
@@ -57,6 +58,11 @@ export type Product = {
   comingSoon?: boolean;
 };
 
+/** Kit Copo e Kit Praia: sempre no preview/local; no site oficial só com NEXT_PUBLIC_KITS=1. */
+const KITS_NO_AR =
+  process.env.NEXT_PUBLIC_KITS === "1" ||
+  (process.env.NEXT_PUBLIC_VERCEL_ENV ?? process.env.VERCEL_ENV ?? "development") !== "production";
+
 /** Preço de teste (só pro teste de R$ 1). */
 export const TEST_PRICE =
   Number(process.env.NEXT_PUBLIC_PRECO_TESTE_CENTAVOS) > 0
@@ -67,7 +73,7 @@ export const PRODUCTS: Product[] = [
   {
     sku: "FERN-KIT-PRE",
     slug: "kit-pre-lancamento",
-    position: 3,
+    position: 5,
     name: "Kit Fernandito Pré-Lançamento",
     description:
       "A primeira leva do Fernandito. Pra ti que é fã e quer provar antes de todo mundo.",
@@ -113,7 +119,8 @@ export const PRODUCTS: Product[] = [
     // física). Site público esgotado; os últimos kits saem só pelo link
     // especial (src/lib/especial.ts, lotes próprios). Em 06/11: 2 no link.
     stockCap: 159,
-    active: true,
+    // Esgotado. Sai da Loja quando o Kit Copo (o substituto) estiver no ar.
+    active: !KITS_NO_AR,
   },
   {
     sku: "FERN-350-6",
@@ -217,6 +224,67 @@ export const PRODUCTS: Product[] = [
     stockCap: 50,
     stockComponents: [{ sku: "FERN-350", qty: 2 }],
     active: true,
+  },
+  {
+    // KIT COPO (em teste, 09/12; R$ 89,90 desde 14/12): copo + 2 latas + adesivos. Sem foto ainda.
+    // Só aparece no preview; no site oficial liga com NEXT_PUBLIC_KITS=1.
+    // No Bling (14/12): composição 2x FERN-350 + 1x FERN-COPO (100 copos).
+    // FALTA antes de ir pro ar: fotos.
+    sku: "FERN-KIT-COPO",
+    slug: "kit-copo",
+    position: 3,
+    shortName: "Kit Copo",
+    name: "Kit Copo Fernandito",
+    badge: "Novo · Kit Copo",
+    teaserCta: "Ver o kit copo",
+    contentsTitle: "O que vem no kit",
+    description: "O copo do Fernandito, 2 latas e adesivos. Pra servir do jeito certo.",
+    contents: [
+      { icon: "cup", qty: "1", label: "copo Fernandito" },
+      { icon: "can", qty: "2", label: "latas 350ml" },
+      { icon: "sticker", qty: "", label: "adesivos" },
+    ],
+    priceCents: 8990,
+    images: [{ src: null, alt: "Kit Copo Fernandito", placeholder: "Foto do kit copo" }],
+    maxQty: 10,
+    // Mesma caixa e peso do 2 Pack (confirmado em 14/12).
+    shipping: { weightKg: 0.74, widthCm: 10, heightCm: 16, lengthCm: 20 },
+    // Lote de 100 kits (14/12). O Bling limita junto (2 latas + 1 copo).
+    stockCap: 100,
+    stockComponents: [{ sku: "FERN-350", qty: 2 }],
+    active: KITS_NO_AR,
+  },
+  {
+    // KIT PRAIA (em teste, 09/12): sacola, toalha, frisbee, 1 lata e
+    // adesivos. Sem foto ainda. Só no preview (NEXT_PUBLIC_KITS=1 no oficial).
+    // No Bling (14/12): composição 1x FERN-350 + 1x FERN-PRAIA-ACESS (100).
+    // FALTA antes de ir pro ar: fotos e a caixa de verdade.
+    sku: "FERN-KIT-PRAIA",
+    slug: "kit-praia",
+    position: 4,
+    shortName: "Kit Praia",
+    name: "Kit Praia Fernandito",
+    badge: "Novo · Kit Praia",
+    teaserCta: "Ver o kit praia",
+    contentsTitle: "O que vem no kit",
+    description: "Tudo pro dia de praia: sacola, toalha, frisbee e um Fernandito gelado.",
+    contents: [
+      { icon: "bag", qty: "1", label: "sacola" },
+      { icon: "towel", qty: "1", label: "toalha de praia" },
+      { icon: "disc", qty: "1", label: "frisbee" },
+      { icon: "can", qty: "1", label: "lata 350ml" },
+      { icon: "sticker", qty: "", label: "adesivos" },
+    ],
+    priceCents: 19990,
+    images: [{ src: null, alt: "Kit Praia Fernandito", placeholder: "Foto do kit praia" }],
+    maxQty: 5,
+    // PROVISÓRIO (caixa ainda em aberto): tamanho de 4 caixinhas do 2 Pack,
+    // 2 em cima de 2 = 32 × 20 × 20 cm, ~3 kg. Trocar quando tiver a caixa.
+    shipping: { weightKg: 3, widthCm: 20, heightCm: 32, lengthCm: 20 },
+    // Lote de 100 kits (14/12). O Bling limita junto (1 lata + acessórios).
+    stockCap: 100,
+    stockComponents: [{ sku: "FERN-350", qty: 1 }],
+    active: KITS_NO_AR,
   },
 ];
 

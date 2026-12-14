@@ -70,7 +70,7 @@ function ProductCard({ product, index }: { product: Product; index: number }) {
             </div>
             {!soldOut && <PromoSelo product={product} className="mt-2" />}
             <p className="text-label mt-1.5 tracking-[0.12em] uppercase opacity-60">
-              {product.contents.map((c) => `${c.qty} ${c.label}`).join(" · ")}
+              {product.contents.map((c) => [c.qty, c.label].filter(Boolean).join(" ")).join(" · ")}
             </p>
             {soldOut || comingSoon ? (
               // Mesmo botão do "Comprar", em verde-escuro desbotado: desativado,

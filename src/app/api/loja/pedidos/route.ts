@@ -77,7 +77,15 @@ export async function GET(request: NextRequest) {
   const rows = orders.map((o) =>
     [
       o.id,
-      o.refundedAt ? "ESTORNADO (teste)" : (STATUS[o.status] ?? o.status),
+      o.refundedAt
+        ? "ESTORNADO (teste)"
+        : o.estorno
+          ? o.estorno.tipo === "charged_back"
+            ? "CONTESTAÇÃO NO BANCO"
+            : "DEVOLVIDO"
+          : o.card
+            ? `${o.status === "paid" ? "PAGO" : o.status === "pending" ? "em análise" : "recusado/cancelado"} · cartão ${o.card.installments}x`
+            : (STATUS[o.status] ?? o.status),
       br(o.createdAt),
       br(o.paidAt),
       o.customer.name,

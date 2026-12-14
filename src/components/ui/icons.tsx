@@ -97,6 +97,36 @@ export function StickerIcon({ className = "h-6 w-6" }: IconProps) {
   );
 }
 
+/** Sacola (ecobag). */
+export function BagIcon({ className = "h-6 w-6" }: IconProps) {
+  return (
+    <svg {...strokeProps} className={className}>
+      <path d="M5 8h14l-1 12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 8Z" />
+      <path d="M9 10V7a3 3 0 0 1 6 0v3" />
+    </svg>
+  );
+}
+
+/** Toalha (dobrada, com listras). */
+export function TowelIcon({ className = "h-6 w-6" }: IconProps) {
+  return (
+    <svg {...strokeProps} className={className}>
+      <path d="M6 4h12v16H6z" />
+      <path d="M6 8h12M6 16h12" />
+    </svg>
+  );
+}
+
+/** Frisbee (disco visto de lado). */
+export function DiscIcon({ className = "h-6 w-6" }: IconProps) {
+  return (
+    <svg {...strokeProps} className={className}>
+      <ellipse cx="12" cy="11" rx="9" ry="4" />
+      <path d="M3 11v1.5c0 2.2 4 4 9 4s9-1.8 9-4V11" />
+    </svg>
+  );
+}
+
 /** Lixeira (remover item). */
 export function TrashIcon({ className = "h-4 w-4" }: IconProps) {
   return (

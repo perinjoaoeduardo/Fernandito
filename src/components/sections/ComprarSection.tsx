@@ -10,7 +10,7 @@ import { STORE } from "@/content/site";
 import { Button } from "@/components/ui/Button";
 import { TypewriterText } from "@/components/ui/TypewriterText";
 import { ProductGallery } from "@/components/sections/ProductGallery";
-import { CanIcon, CupIcon, StickerIcon } from "@/components/ui/icons";
+import { BagIcon, CanIcon, CupIcon, DiscIcon, StickerIcon, TowelIcon } from "@/components/ui/icons";
 import { QtyStepper } from "@/components/cart/QtyStepper";
 import { useCart } from "@/components/cart/CartProvider";
 import { useStock } from "@/components/cart/useStock";
@@ -22,6 +22,9 @@ const CONTENT_ICONS: Record<ContentIcon, ReactNode> = {
   can: <CanIcon className="h-4 w-4" />,
   cup: <CupIcon className="h-4 w-4" />,
   sticker: <StickerIcon className="h-4 w-4" />,
+  bag: <BagIcon className="h-4 w-4" />,
+  towel: <TowelIcon className="h-4 w-4" />,
+  disc: <DiscIcon className="h-4 w-4" />,
 };
 
 /**
@@ -284,7 +287,14 @@ export function ComprarSection({
             <p className="text-label tracking-[0.12em] uppercase opacity-60">
               {product.contentsTitle ?? STORE.contentsTitle}
             </p>
-            <ul className="mt-3 flex flex-wrap gap-2 xl:flex-nowrap">
+            {/* Uma linha só em tela grande quando cabe (até 3 itens); o kit
+                praia (5 itens) quebra a linha. */}
+            <ul
+              className={clsx(
+                "mt-3 flex flex-wrap gap-2",
+                product.contents.length <= 3 && "xl:flex-nowrap",
+              )}
+            >
               {product.contents.map((item) => (
                 <li
                   key={item.label}
@@ -297,7 +307,7 @@ export function ComprarSection({
                     {CONTENT_ICONS[item.icon]}
                   </span>
                   <span className="flex translate-y-[0.08em] items-baseline gap-1.5 leading-none">
-                    <span className="font-bold">{item.qty}</span>
+                    {item.qty && <span className="font-bold">{item.qty}</span>}
                     <span>{item.label}</span>
                   </span>
                 </li>

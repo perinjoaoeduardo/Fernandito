@@ -16,6 +16,8 @@ import { PhotoSlot } from "@/components/ui/PhotoSlot";
 import { useCart } from "@/components/cart/CartProvider";
 import { Field } from "@/components/checkout/Field";
 import { PixPayment } from "@/components/checkout/PixPayment";
+import { CartaoForm } from "@/components/checkout/CartaoForm";
+import { totalNoCartao, type CartaoConfig, type CartaoPagamento } from "@/lib/cartao";
 import type { PublicOrder } from "@/lib/store/orders";
 import { Price } from "@/components/ui/Price";
 import { splitName } from "@/lib/catalog";
@@ -102,8 +104,19 @@ const EMPTY_ADDRESS: AddressForm = {
   uf: "",
 };
 
-export function CheckoutClient({ canSimulate = false }: { canSimulate?: boolean }) {
+const CARTAO_OFF: CartaoConfig = { ativo: false, publicKey: "", maxParcelas: 1, taxaPct: 0 };
+
+export function CheckoutClient({
+  canSimulate = false,
+  cartao = CARTAO_OFF,
+}: {
+  canSimulate?: boolean;
+  /** Cartão de crédito ligado (src/lib/cartao.ts): último passo vira Pix × Cartão. */
+  cartao?: CartaoConfig;
+}) {
   const cart = useCart();
+  // Com cartão: Pix ou cartão no último passo (Pix já vem marcado).
+  const [metodo, setMetodo] = useState<"pix" | "cartao">("pix");
   const [step, setStep] = useState(0);
   // Direção da última troca de etapa (1 = avançando, -1 = voltando): o
   // conteúdo desliza pro lado certo.
@@ -165,6 +178,11 @@ export function CheckoutClient({ canSimulate = false }: { canSimulate?: boolean 
   const shipping = options?.find((option) => option.id === shippingId) ?? null;
   // Com cupom o frete sai de graça (o servidor confere de novo no Pix).
   const totalCents = cart.subtotalCents + (cupom ? 0 : (shipping?.priceCents ?? 0));
+  // No cartão o preço sobe com a taxa repassada (src/lib/cartao.ts); o
+  // servidor recalcula igual. Só vale no último passo, com Cartão marcado.
+  const totalCartao = totalNoCartao(totalCents, cartao.taxaPct);
+  const acrescimoVisivel =
+    step === 3 && cartao.ativo && metodo === "cartao" && !pixOrder ? totalCartao - totalCents : 0;
 
   // Itens pra cotação de frete (peso/dimensões por produto). Mudou o
   // carrinho depois de cotar → cota de novo.
@@ -276,15 +294,21 @@ export function CheckoutClient({ canSimulate = false }: { canSimulate?: boolean 
       setAgeError(true);
       return;
     }
+    // Com cartão: escolhe a forma de pagamento no último passo.
+    if (cartao.ativo) {
+      if (validOrder()) goTo(3);
+      return;
+    }
     void pay();
   }
 
-  async function pay() {
-    if (!shipping || paying) return;
+  /** Pedido inteiro validado (zod); com erro, volta pra etapa do problema. */
+  function validOrder() {
+    if (!shipping) return null;
     if (!ageConfirmedAt) {
       setAgeError(true);
       goTo(2);
-      return;
+      return null;
     }
     const candidate = {
       items: cart.lines.map((line) => ({
@@ -318,8 +342,48 @@ export function CheckoutClient({ canSimulate = false }: { canSimulate?: boolean 
               ? 0
               : 2,
       );
-      return;
+      return null;
     }
+    return parsed.data;
+  }
+
+  /** Cartão: cria o pedido e cobra. Recusado → erro com o motivo (tenta de novo). */
+  async function payCard(card: CartaoPagamento) {
+    const order = validOrder();
+    if (!order) throw new Error("Confere os dados do pedido.");
+    // Cada tentativa de cartão é uma cobrança nova (o recusado não vale mais).
+    const key = crypto.randomUUID();
+    const response = await fetch("/api/checkout/cartao", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Idempotency-Key": key },
+      body: JSON.stringify({ order, card }),
+    });
+    const data = (await response.json().catch(() => ({}))) as {
+      order?: PublicOrder;
+      error?: string;
+      code?: string;
+    };
+    if (!response.ok || !data.order) {
+      if (data.code === "cupom") setCupom(null);
+      if (data.code === "shipping") {
+        setOptions(null);
+        goTo(1);
+      }
+      throw new Error(data.error ?? "Não deu pra processar o cartão. Tenta de novo.");
+    }
+    writeSaved(remember ? { contact, address } : null);
+    // Aprovado → confirmação; em análise → tela de acompanhamento.
+    window.location.assign(
+      data.order.status === "paid"
+        ? `/pedido/${data.order.id}/confirmado`
+        : `/pedido/${data.order.id}`,
+    );
+  }
+
+  async function pay() {
+    if (!shipping || paying) return;
+    const order = validOrder();
+    if (!order) return;
     setPaying(true);
     setPayError(null);
     idempotencyKey.current ??= crypto.randomUUID();
@@ -330,7 +394,7 @@ export function CheckoutClient({ canSimulate = false }: { canSimulate?: boolean 
           "Content-Type": "application/json",
           "X-Idempotency-Key": idempotencyKey.current,
         },
-        body: JSON.stringify(parsed.data),
+        body: JSON.stringify(order),
       });
       const data = (await response.json().catch(() => ({}))) as {
         order?: { id: string } & Partial<PublicOrder>;
@@ -464,9 +528,11 @@ export function CheckoutClient({ canSimulate = false }: { canSimulate?: boolean 
           locked={Boolean(pixOrder)}
           shipping={shipping}
           cupom={cupom}
-          totalCents={totalCents}
+          totalCents={totalCents + acrescimoVisivel}
+          acrescimoCents={acrescimoVisivel}
           recap={recap}
           onEdit={(i) => !pixOrder && goTo(i)}
+          comCartao={cartao.ativo}
         />
       </div>
 
@@ -498,7 +564,9 @@ export function CheckoutClient({ canSimulate = false }: { canSimulate?: boolean 
               id="etapa-titulo"
               className="font-rampart text-[clamp(1.9rem,3.4vw,2.6rem)] leading-[1.02] text-balance lg:mt-6 lg:text-[clamp(1.6rem,2.2vw,2rem)]"
             >
-              {STEP_COPY[step].title}
+              {step === 3 && cartao.ativo && !pixOrder
+                ? "Como tu quer pagar?"
+                : STEP_COPY[step].title}
             </h2>
             {STEP_COPY[step].hint && (
               <p className="text-body mt-2 max-w-md font-sans opacity-70 lg:mt-1.5 lg:text-[0.95rem]">
@@ -877,6 +945,113 @@ export function CheckoutClient({ canSimulate = false }: { canSimulate?: boolean 
                     </div>
                   </fieldset>
                 ))}
+
+              {step === 3 && !pixOrder && cartao.ativo && (
+                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5 font-sans">
+                  <fieldset className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
+                    <legend className="sr-only">Forma de pagamento</legend>
+                    {(
+                      [
+                        {
+                          id: "pix",
+                          titulo: "Pix",
+                          sub: `${formatBRL(totalCents)} · aprovação na hora`,
+                        },
+                        {
+                          id: "cartao",
+                          titulo: "Cartão de crédito",
+                          sub:
+                            cartao.maxParcelas > 1
+                              ? `${formatBRL(totalCartao)} · até ${cartao.maxParcelas}x`
+                              : `${formatBRL(totalCartao)} · à vista`,
+                        },
+                      ] as const
+                    ).map((m) => {
+                      const selected = metodo === m.id;
+                      return (
+                        <label
+                          key={m.id}
+                          className={clsx(
+                            "duration-base ease-out-standard flex cursor-pointer items-center gap-4 rounded-2xl border-2 px-4 py-4 transition-[background-color,border-color,transform] hover:-translate-y-0.5",
+                            selected
+                              ? "border-fernandito-verde-claro bg-fernandito-verde-claro/15"
+                              : "border-fernandito-verde-escuro/12 hover:border-fernandito-verde-claro/60 bg-white/40",
+                          )}
+                        >
+                          <input
+                            type="radio"
+                            name="metodo"
+                            value={m.id}
+                            checked={selected}
+                            onChange={() => setMetodo(m.id)}
+                            className="peer sr-only"
+                          />
+                          <span
+                            aria-hidden="true"
+                            className={clsx(
+                              "peer-focus-visible:outline-fernandito-verde-medio flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2",
+                              selected
+                                ? "border-fernandito-verde-claro bg-fernandito-verde-claro"
+                                : "border-fernandito-verde-escuro/30",
+                            )}
+                          >
+                            <span
+                              className={clsx(
+                                "bg-fernandito-off-white h-2.5 w-2.5 rounded-full transition-transform",
+                                selected ? "scale-100" : "scale-0",
+                              )}
+                            />
+                          </span>
+                          <span className="flex flex-col">
+                            <span className="font-bold">{m.titulo}</span>
+                            <span className="text-label tracking-[0.04em] opacity-70">{m.sub}</span>
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </fieldset>
+
+                  {metodo === "pix" ? (
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <p className="text-body opacity-75">
+                        O QR code aparece na próxima tela e vale 30 minutos.
+                      </p>
+                      <NextButton onClick={() => void pay()} disabled={paying || soldOut}>
+                        {paying ? "Gerando Pix…" : `Gerar Pix de ${formatBRL(totalCents)}`}
+                      </NextButton>
+                    </div>
+                  ) : (
+                    <>
+                      {totalCartao > totalCents && (
+                        <p className="text-body opacity-75">
+                          No cartão o total fica {formatBRL(totalCartao)}: a taxa do cartão (
+                          {formatBRL(totalCartao - totalCents)}) é repassada. No Pix sai{" "}
+                          {formatBRL(totalCents)}.
+                        </p>
+                      )}
+                      <CartaoForm
+                        config={cartao}
+                        amountCents={totalCartao}
+                        email={contact.email}
+                        cpf={onlyDigits(contact.cpf)}
+                        onPay={payCard}
+                      />
+                    </>
+                  )}
+                  {payError && metodo === "pix" && (
+                    <p role="alert" className="text-body text-red-700">
+                      {payError}
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => goTo(2)}
+                    className="text-label justify-self-start tracking-[0.12em] uppercase underline-offset-4 opacity-70 hover:underline hover:opacity-100"
+                  >
+                    ← Voltar pro frete
+                  </button>
+                </div>
+              )}
 
               {step === 3 && pixOrder && (
                 <PixPayment
@@ -1448,21 +1623,27 @@ function SummaryCard({
   shipping,
   cupom = null,
   totalCents,
+  acrescimoCents = 0,
   recap,
   onEdit,
   expanded = false,
   locked = false,
+  comCartao = false,
 }: {
   shipping: ShippingOption | null;
   /** Cupom de frete grátis aplicado. */
   cupom?: string | null;
   totalCents: number;
+  /** Acréscimo do cartão (já somado no total), quando Cartão está marcado. */
+  acrescimoCents?: number;
   recap: { label: string; value: string }[];
   onEdit: (index: number) => void;
   /** Celular, no pagamento: tudo aberto, como no computador. */
   expanded?: boolean;
   /** Pix já gerado: nada mais é editável. */
   locked?: boolean;
+  /** Cartão ligado: o selo fala de "pagamento", não só de Pix. */
+  comCartao?: boolean;
 }) {
   const cart = useCart();
   const [toggled, setOpen] = useState(false);
@@ -1476,7 +1657,7 @@ function SummaryCard({
           // O que vem dentro ("2 latas · 1 copo · 5 adesivos") diz mais que o
           // "Pré-lançamento" do nome.
           const contents = line.product.contents
-            ?.map((c) => `${c.qty} ${c.label.split(" ")[0]}`)
+            ?.map((c) => [c.qty, c.label.split(" ")[0]].filter(Boolean).join(" "))
             .join(" · ");
           return (
             <li key={line.sku} className="flex items-center gap-4">
@@ -1530,6 +1711,12 @@ function SummaryCard({
             )}
           </dd>
         </div>
+        {acrescimoCents > 0 && (
+          <div className="flex justify-between gap-4">
+            <dt className="opacity-75">Taxa do cartão</dt>
+            <dd className="tabular-nums">{formatBRL(acrescimoCents)}</dd>
+          </div>
+        )}
       </dl>
       {/* No computador o total fecha a conta, embaixo (no celular ele já
           está no topo, junto do "Ver resumo"). */}
@@ -1563,7 +1750,7 @@ function SummaryCard({
           <rect x="4" y="10.5" width="16" height="10" rx="2" />
           <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
         </svg>
-        Pix seguro pelo Mercado Pago
+        {comCartao ? "Pagamento seguro pelo Mercado Pago" : "Pix seguro pelo Mercado Pago"}
       </p>
     </>
   );

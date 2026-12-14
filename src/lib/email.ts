@@ -1,4 +1,5 @@
 import "server-only";
+import { cartaoResumo } from "@/lib/cartao";
 import { EMAIL_SEAL_PNG } from "@/lib/email-assets";
 import { formatBRL } from "@/lib/money";
 import type { StoredOrder } from "@/lib/store/orders";
@@ -146,6 +147,7 @@ function itemsTable(order: StoredOrder) {
     .join("");
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 22px;border-top:1px solid ${C.linha}">${rows}
 ${row(`Frete (${esc(order.shipping.service)})`, order.cupom ? "Grátis (cupom)" : formatBRL(order.shipping.priceCents))}
+${order.card?.acrescimoCents ? row("Taxa do cartão", formatBRL(order.card.acrescimoCents)) : ""}
 ${row("<b>Total</b>", `<b>${formatBRL(order.totalCents)}</b>`, `border-top:2px solid ${C.escuro};font-size:16px`)}</table>`;
 }
 
@@ -237,7 +239,7 @@ export function sendNewOrderToTeam(order: StoredOrder) {
     `Compra nova: ${formatBRL(order.totalCents)} · ${order.address.city}/${order.address.uf} · #${order.id}`,
     layout(
       "Compra nova",
-      `${p(`<b>${esc(order.customer.name)}</b> · ${esc(order.address.city)}/${esc(order.address.uf)}<br>${order.manualPix ? "Pix manual" : "Pix"}`, 14)}
+      `${p(`<b>${esc(order.customer.name)}</b> · ${esc(order.address.city)}/${esc(order.address.uf)}<br>${order.manualPix ? "Pix manual" : order.card ? `Cartão · ${cartaoResumo(order.card)}` : "Pix"}`, 14)}
 ${itemsTable(order)}
 ${order.note ? p(`<b>Recado:</b> ${esc(order.note).replace(/\n/g, "<br>")}`, 14) : ""}
 ${p(`<a href="${SITE}/painel" style="color:${C.escuro}">Abrir o painel</a>`, 13)}`,
