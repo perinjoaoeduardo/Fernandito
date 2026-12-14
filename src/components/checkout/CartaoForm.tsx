@@ -155,6 +155,9 @@ function MercadoPagoBrick({
               types: { excluded: ["debit_card"] },
             },
             visual: {
+              // A opção "Cartão" já está marcada em cima; o título do Brick
+              // ("crédito ou débito") sobra e confunde (débito não vale).
+              hideFormTitle: true,
               style: {
                 theme: "default",
                 customVariables: {
@@ -229,7 +232,8 @@ function MercadoPagoBrick({
           Não deu pra carregar o pagamento com cartão. Confere a internet ou paga com Pix.
         </p>
       )}
-      <div id={containerId} />
+      {/* mp-cartao: ajustes de CSS no formulário do Mercado Pago (globals.css). */}
+      <div id={containerId} className="mp-cartao" />
     </div>
   );
 }

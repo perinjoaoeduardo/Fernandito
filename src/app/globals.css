@@ -571,3 +571,26 @@ body:has([data-pix-page]) [data-cart-ui] {
   --font-lk-brand: "Space Grotesk", system-ui, sans-serif;
   --font-lk-mono: "IBM Plex Mono", ui-monospace, monospace;
 }
+
+/* Formulário do cartão (Brick do Mercado Pago, src/components/checkout/CartaoForm.tsx).
+   1. Preenchimento automático do navegador pinta o campo de azul: volta pro branco.
+   2. Botão "Pagar" largo e verde-escuro, igual ao do Pix. */
+.mp-cartao input:-webkit-autofill,
+.mp-cartao input:-webkit-autofill:hover,
+.mp-cartao input:-webkit-autofill:focus,
+.mp-cartao select:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px #ffffff inset !important;
+  box-shadow: 0 0 0 1000px #ffffff inset !important;
+  -webkit-text-fill-color: #243022 !important;
+  transition: background-color 9999s ease-out 0s;
+}
+.mp-cartao button[type="submit"] {
+  width: 100% !important;
+  min-height: 3.25rem;
+  border-radius: 9999px !important;
+  background-color: #243022 !important;
+  color: #e6e6cb !important;
+}
+.mp-cartao button[type="submit"]:hover:not(:disabled) {
+  background-color: #405139 !important;
+}
