@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { STORE } from "@/content/site";
 import { CAN_SIMULATE_PAYMENT } from "@/lib/mercadopago";
+import { IS_PRODUCTION } from "@/lib/store/kv";
 import { refreshOrder } from "@/lib/store/checkout";
 import { getOrder, publicOrder } from "@/lib/store/orders";
 import { PixPayment } from "@/components/checkout/PixPayment";
@@ -30,7 +31,10 @@ export default async function PedidoPage(props: PageProps<"/pedido/[id]">) {
     >
       <div className="mx-auto max-w-6xl px-6 pt-[calc(8rem+var(--announcement-h))] pb-24 sm:px-10">
         {order.card ? (
-          <CartaoStatus order={publicOrder(order)} canSimulate={CAN_SIMULATE_PAYMENT} />
+          <CartaoStatus
+            order={publicOrder(order)}
+            canSimulate={CAN_SIMULATE_PAYMENT || (!IS_PRODUCTION && Boolean(order.simulated))}
+          />
         ) : (
           <PixPayment
             order={publicOrder(order)}
