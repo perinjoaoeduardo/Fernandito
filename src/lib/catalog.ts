@@ -205,15 +205,26 @@ export const PRODUCTS: Product[] = [
         alt: "Duas latas de Fernandito geladas, suadas, em fundo verde-escuro",
         placeholder: "Foto do 2 pack",
       },
+      // Fotos do ensaio de dez/2026 (tratadas: corte 4:5, cor quente, grão).
       {
-        src: "/images/2pack/2pack-caixa.jpg",
-        alt: "Caixinha do 2 Pack aberta com 2 latas de Fernandito no papel kraft",
+        src: "/images/2pack/2pack-aberta.jpg",
+        alt: "Caixinha do 2 Pack aberta com 2 latas de Fernandito e o adesivo, no papel kraft",
         placeholder: "Foto: caixa aberta",
       },
       {
-        src: "/images/2pack/2pack-fechada.jpg",
-        alt: "Caixinha do 2 Pack fechada, com o cavalo da Fernandito, no meio do capim",
-        placeholder: "Foto: caixa fechada",
+        src: "/images/2pack/2pack-caixas-latas.jpg",
+        alt: "Duas latas de Fernandito em pé na frente das caixinhas do 2 Pack",
+        placeholder: "Foto: caixas e latas",
+      },
+      {
+        src: "/images/2pack/2pack-mao.jpg",
+        alt: "Mão tirando uma lata de Fernandito de dentro da caixinha do 2 Pack",
+        placeholder: "Foto: tirando a lata",
+      },
+      {
+        src: "/images/2pack/2pack-empilhadas.jpg",
+        alt: "Duas caixinhas do 2 Pack fechadas e empilhadas, com o cavalo da Fernandito",
+        placeholder: "Foto: caixas fechadas",
       },
     ],
     maxQty: 10,
@@ -226,10 +237,10 @@ export const PRODUCTS: Product[] = [
     active: true,
   },
   {
-    // KIT COPO (em teste, 09/12; R$ 89,90 desde 14/12): copo + 2 latas + adesivos. Sem foto ainda.
+    // KIT COPO (em teste, 09/12; R$ 89,90 desde 14/12): copo + 2 latas + adesivos.
     // Só aparece no preview; no site oficial liga com NEXT_PUBLIC_KITS=1.
     // No Bling (14/12): composição 2x FERN-350 + 1x FERN-COPO (100 copos).
-    // FALTA antes de ir pro ar: fotos.
+    // Fotos no ar (teste) desde 14/12. Pronto pra ir pro oficial.
     sku: "FERN-KIT-COPO",
     slug: "kit-copo",
     position: 3,
@@ -245,7 +256,34 @@ export const PRODUCTS: Product[] = [
       { icon: "sticker", qty: "", label: "adesivos" },
     ],
     priceCents: 8990,
-    images: [{ src: null, alt: "Kit Copo Fernandito", placeholder: "Foto do kit copo" }],
+    // Fotos do ensaio de dez/2026 (tratadas: corte 4:5, cor quente, grão).
+    images: [
+      {
+        src: "/images/kit-copo/kit-copo-aberto.jpg",
+        alt: "Kit Copo aberto visto de cima: 2 latas de Fernandito, o copo de vidro com o cavalo e adesivos",
+        placeholder: "Foto do kit copo",
+      },
+      {
+        src: "/images/kit-copo/kit-copo-caixa.jpg",
+        alt: "Caixa do Kit Copo em ângulo, com as latas, o copo e a frase Um novo jeito de tomar fernet",
+        placeholder: "Foto: caixa do kit",
+      },
+      {
+        src: "/images/kit-copo/kit-copo-copo.jpg",
+        alt: "Copo de vidro da Fernandito ao lado da lata, de perto",
+        placeholder: "Foto: copo",
+      },
+      {
+        src: "/images/kit-copo/kit-copo-de-cima.jpg",
+        alt: "Kit Copo visto de cima, girado, com adesivos em volta",
+        placeholder: "Foto: kit de cima",
+      },
+      {
+        src: "/images/kit-copo/kit-copo-detalhe.jpg",
+        alt: "Detalhe da lata e do copo dentro da caixa, com o adesivo Fernandito",
+        placeholder: "Foto: detalhe",
+      },
+    ],
     maxQty: 10,
     // Mesma caixa e peso do 2 Pack (confirmado em 14/12).
     shipping: { weightKg: 0.74, widthCm: 10, heightCm: 16, lengthCm: 20 },
@@ -256,9 +294,9 @@ export const PRODUCTS: Product[] = [
   },
   {
     // KIT PRAIA (em teste, 09/12): sacola, toalha, frisbee, 1 lata e
-    // adesivos. Sem foto ainda. Só no preview (NEXT_PUBLIC_KITS=1 no oficial).
+    // adesivos. Só no preview (NEXT_PUBLIC_KITS=1 no oficial).
     // No Bling (14/12): composição 1x FERN-350 + 1x FERN-PRAIA-ACESS (100).
-    // FALTA antes de ir pro ar: fotos e a caixa de verdade.
+    // FALTA antes de ir pro ar: a caixa de verdade (fotos no ar no teste desde 14/12).
     sku: "FERN-KIT-PRAIA",
     slug: "kit-praia",
     position: 4,
@@ -267,7 +305,8 @@ export const PRODUCTS: Product[] = [
     badge: "Novo · Kit Praia",
     teaserCta: "Ver o kit praia",
     contentsTitle: "O que vem no kit",
-    description: "Tudo pro dia de praia: sacola, toalha, frisbee e um Fernandito gelado.",
+    description:
+      "Tudo pro dia de praia: sacola, toalha, frisbee e um Fernandito gelado. Cadeira não inclusa.",
     contents: [
       { icon: "bag", qty: "1", label: "sacola" },
       { icon: "towel", qty: "1", label: "toalha de praia" },
@@ -276,7 +315,34 @@ export const PRODUCTS: Product[] = [
       { icon: "sticker", qty: "", label: "adesivos" },
     ],
     priceCents: 19990,
-    images: [{ src: null, alt: "Kit Praia Fernandito", placeholder: "Foto do kit praia" }],
+    // Fotos do ensaio de dez/2026 (tratadas: corte 4:5, cor quente, grão).
+    images: [
+      {
+        src: "/images/kit-praia/kit-praia-completo.jpg",
+        alt: "Kit Praia completo: sacola listrada, frisbee verde, toalha Fernandito, lata e adesivos",
+        placeholder: "Foto do kit praia",
+      },
+      {
+        src: "/images/kit-praia/kit-praia-lata.jpg",
+        alt: "Lata de Fernandito em cima da toalha, com o logo da sacola atrás",
+        placeholder: "Foto: lata",
+      },
+      {
+        src: "/images/kit-praia/kit-praia-cadeira.jpg",
+        alt: "Toalha Fernandito numa cadeira de praia, com a sacola, o frisbee e a lata (cadeira não inclusa)",
+        placeholder: "Foto: toalha na cadeira",
+      },
+      {
+        src: "/images/kit-praia/kit-praia-toalha.jpg",
+        alt: "Toalha Fernandito esticada com o frisbee, os adesivos e a lata",
+        placeholder: "Foto: toalha",
+      },
+      {
+        src: "/images/kit-praia/kit-praia-lata-cadeira.jpg",
+        alt: "Lata de Fernandito no braço da cadeira de praia, com a toalha atrás (cadeira não inclusa)",
+        placeholder: "Foto: lata na cadeira",
+      },
+    ],
     maxQty: 5,
     // PROVISÓRIO (caixa ainda em aberto): tamanho de 4 caixinhas do 2 Pack,
     // 2 em cima de 2 = 32 × 20 × 20 cm, ~3 kg. Trocar quando tiver a caixa.
