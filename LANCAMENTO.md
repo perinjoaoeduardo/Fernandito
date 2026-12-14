@@ -98,7 +98,7 @@ Em 16/10: 37/37 em 4 rodadas com banco na memória e 2 com Redis de verdade
 ```bash
 npm run build
 node scripts/teste-loja/mercadopago-falso.mjs &
-MERCADOPAGO_API_URL=http://localhost:3999 MERCADOPAGO_ACCESS_TOKEN=TEST-falso \
+MERCADOPAGO_API_URL=http://localhost:3999 MERCADOPAGO_ACCESS_TOKEN=APP_USR-falso \
   MERCADOPAGO_WEBHOOK_SECRET=segredo-de-teste-local BLING_SYNC_PREVIEW=1 \
   BLING_ADMIN_KEY=chave-admin-local-0123456789 npx next start -p 3160 &
 node scripts/teste-loja/cenarios.mjs
