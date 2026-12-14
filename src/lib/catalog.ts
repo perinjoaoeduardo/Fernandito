@@ -160,9 +160,9 @@ export const PRODUCTS: Product[] = [
         placeholder: "Foto: dois packs",
       },
       {
-        src: "/images/sixpack/sixpack-latas-geladas.jpg",
-        alt: "Duas latas de Fernandito geladas, suadas, em fundo escuro",
-        placeholder: "Foto: latas geladas",
+        src: "/images/sixpack/sixpack-lata-copo.jpg",
+        alt: "Lata de Fernandito ao lado de um copo com gelo sendo servido, em fundo escuro",
+        placeholder: "Foto: lata e copo",
       },
     ],
     // Até 6 packs por pedido.
