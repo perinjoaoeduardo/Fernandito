@@ -226,7 +226,7 @@ export const PRODUCTS: Product[] = [
     active: true,
   },
   {
-    // KIT COPO (em teste, 09/12): copo + 2 latas + adesivos. Sem foto ainda.
+    // KIT COPO (em teste, 09/12; R$ 89,90 desde 14/12): copo + 2 latas + adesivos. Sem foto ainda.
     // Só aparece no preview; no site oficial liga com NEXT_PUBLIC_KITS=1.
     // FALTA antes de ir pro ar: cadastrar o SKU no Bling (com composição de
     // 2 latas), medir a caixa e fotos.
@@ -244,7 +244,7 @@ export const PRODUCTS: Product[] = [
       { icon: "can", qty: "2", label: "latas 350ml" },
       { icon: "sticker", qty: "", label: "adesivos" },
     ],
-    priceCents: 7990,
+    priceCents: 8990,
     images: [{ src: null, alt: "Kit Copo Fernandito", placeholder: "Foto do kit copo" }],
     maxQty: 10,
     // PROVISÓRIO (igual à caixa do kit pré-lançamento): 19 × 19 × 6,5 cm, 1,2 kg.
