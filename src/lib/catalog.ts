@@ -58,10 +58,9 @@ export type Product = {
   comingSoon?: boolean;
 };
 
-/** Kit Copo e Kit Praia: sempre no preview/local; no site oficial só com NEXT_PUBLIC_KITS=1. */
-const KITS_NO_AR =
-  process.env.NEXT_PUBLIC_KITS === "1" ||
-  (process.env.NEXT_PUBLIC_VERCEL_ENV ?? process.env.VERCEL_ENV ?? "development") !== "production";
+/** Kit Copo e Kit Praia: no ar no site oficial desde 14/12/2026 (o Kit
+ * Pré-Lançamento, esgotado, sai da Loja). Pra tirar do ar: `false`. */
+const KITS_NO_AR = true;
 
 /** Preço de teste (só pro teste de R$ 1). */
 export const TEST_PRICE =
@@ -238,7 +237,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     // KIT COPO (em teste, 09/12; R$ 89,90 desde 14/12): copo + 2 latas + adesivos.
-    // Só aparece no preview; no site oficial liga com NEXT_PUBLIC_KITS=1.
+    // No ar desde 14/12/2026.
     // No Bling (14/12): composição 2x FERN-350 + 1x FERN-COPO (100 copos).
     // Fotos no ar (teste) desde 14/12. Pronto pra ir pro oficial.
     sku: "FERN-KIT-COPO",
@@ -298,7 +297,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     // KIT PRAIA (em teste, 09/12): sacola, toalha, frisbee, 1 lata e
-    // adesivos. Só no preview (NEXT_PUBLIC_KITS=1 no oficial).
+    // adesivos. No ar desde 14/12/2026.
     // No Bling (14/12): composição 1x FERN-350 + 1x FERN-PRAIA-ACESS (100).
     // FALTA antes de ir pro ar: a caixa de verdade (fotos no ar no teste desde 14/12).
     sku: "FERN-KIT-PRAIA",
