@@ -241,11 +241,16 @@ export async function syncManualSales(): Promise<Store | null> {
   } catch (error) {
     const message = (error as Error).message;
     console.error("[bling] vendas manuais:", message);
+    // Guarda o que já foi lido até o erro E as notas que já conhecia e não
+    // deu tempo de reler (antes só ficavam as lidas, e o Faturado do painel
+    // caía até a próxima conferência dar certo).
+    const lidas = new Set(sales.map((s) => s.id));
+    const resto = (previous?.sales ?? []).filter((s) => !lidas.has(s.id) && !ignored.has(s.id));
     const store: Store = {
       version: previous?.version,
-      syncedAt: new Date().toISOString(),
-      // Guarda o que já foi lido até o erro (não perde o progresso).
-      sales: sales.length ? sales : (previous?.sales ?? []),
+      // Velho de propósito: tenta de novo na próxima abertura do painel.
+      syncedAt: new Date(Date.now() - FRESH_MS).toISOString(),
+      sales: [...sales, ...resto].sort((x, y) => y.data.localeCompare(x.data)),
       ignored: [...ignored],
       error: message,
     };
