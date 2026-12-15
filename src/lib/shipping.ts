@@ -1,8 +1,8 @@
 /**
  * Frete do checkout.
  *
- * - Porto Alegre e Caxias do Sul (RS): entrega própria, valor FIXO
- *   (`LOCAL_AREAS`).
+ * - Porto Alegre (RS): entrega própria, valor FIXO (`LOCAL_AREAS`).
+ *   Caxias do Sul teve entrega própria até 15/12/2026; agora paga frete.
  * - Demais CEPs: cotação real no Melhor Envio (por CEP de destino, peso e
  *   dimensões dos produtos) — ver `src/lib/melhor-envio.ts` e a rota
  *   `/api/frete`. HOJE A COTAÇÃO É MOCKADA (sem token ainda).
@@ -38,7 +38,7 @@ export type ShippingItem = {
   priceCents: number;
 };
 
-// ── Entrega própria (Porto Alegre e Caxias do Sul): valor fixo ─────────────
+// ── Entrega própria (Porto Alegre): valor fixo ─────────────────────────────
 // A entrega própria só vale com cidade E CEP da cidade (mesma regra no
 // navegador e no servidor — senão a pessoa ficava presa em "o frete mudou").
 // O id de toda entrega própria começa com "local-" (é o que o pedido, o
@@ -46,15 +46,11 @@ export type ShippingItem = {
 const LOCAL_AREAS = [
   // CEPs de Porto Alegre: 90000-000 a 91999-999.
   { id: "local-poa", city: "Porto Alegre", cep: [90000000, 91999999], days: { min: 5, max: 5 } },
-  // CEPs de Caxias do Sul (sede e distritos): 95000-000 a 95139-999.
-  // Entrega em mãos, mas não todo dia. Prazo informado: 5 dias úteis (POA e Caxias).
-  {
-    id: "local-caxias",
-    city: "Caxias do Sul",
-    cep: [95000000, 95139999],
-    days: { min: 5, max: 5 },
-  },
 ] as const;
+
+// Cidades que JÁ tiveram entrega própria (pedidos antigos continuam com o
+// nome certo no painel e no Bling). Caxias do Sul: até 15/12/2026.
+const OLD_LOCAL_CITIES: Record<string, string> = { "local-caxias": "Caxias do Sul" };
 
 function localOption(area: (typeof LOCAL_AREAS)[number]): ShippingOption {
   return {
@@ -95,9 +91,9 @@ export function isLocalShipping(id: string) {
   return id.startsWith("local-");
 }
 
-/** Cidade da entrega própria ("Porto Alegre", "Caxias do Sul"). */
+/** Cidade da entrega própria ("Porto Alegre"; pedidos antigos: "Caxias do Sul"). */
 export function localCity(id: string) {
-  return LOCAL_AREAS.find((a) => a.id === id)?.city ?? "Porto Alegre";
+  return LOCAL_AREAS.find((a) => a.id === id)?.city ?? OLD_LOCAL_CITIES[id] ?? "Porto Alegre";
 }
 
 // ── Fallback: tabela fixa por região (se a cotação falhar) ────────────────
@@ -141,8 +137,8 @@ export function tableShipping(uf: string): ShippingOption {
 }
 
 /**
- * Opções de frete pro endereço (roda no navegador). Porto Alegre ou Caxias
- * do Sul → entrega própria. Fora dela → cotação via `/api/frete` (Melhor Envio); se der
+ * Opções de frete pro endereço (roda no navegador). Porto Alegre → entrega
+ * própria. Fora dela → cotação via `/api/frete` (Melhor Envio); se der
  * erro ou vier vazia, a tabela fixa da região.
  */
 export async function getShippingOptions(
