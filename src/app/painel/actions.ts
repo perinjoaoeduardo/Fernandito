@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { syncManualSales } from "@/lib/bling/manual";
 import { retryPendingBlingOrders } from "@/lib/bling/orders";
 import { painelAuthed, painelLogin, painelLogout, passwordOk } from "@/lib/painel";
@@ -22,6 +23,7 @@ import {
   unmarkAvulsoDelivered,
 } from "@/lib/store/avulsos";
 import { markNfDelivered, unmarkNfDelivered } from "@/lib/store/fora-do-site";
+import { salvarResponsavel } from "@/lib/store/responsavel";
 import { adicionarCaixa, apagarCaixa, type Pessoa, type TipoCaixa } from "@/lib/caixas";
 import { adicionarIdeia, apagarIdeia, type Categoria } from "@/lib/ideias";
 import { kvDel, kvGet, kvSet, rateLimit } from "@/lib/store/kv";
@@ -116,6 +118,15 @@ export async function marcarEntregue(form: FormData) {
   else if (!(await markAvulsoDelivered(id))) await markLocalDelivered(id);
   // Volta pra mesma lista (filtro, busca e página) em que a pessoa estava.
   redirect(backTo(form));
+}
+
+/** "Responsável pela entrega": quem vai levar o pedido (só um lembrete). */
+export async function definirResponsavel(form: FormData) {
+  if (!(await painelAuthed())) redirect("/painel");
+  const id = String(form.get("id") ?? "");
+  if (!id || id.length > 60) return;
+  await salvarResponsavel(id, String(form.get("responsavel") ?? ""));
+  revalidatePath("/painel");
 }
 
 /** Pedido de TESTE (simulado) preso aguardando: cancela e devolve o estoque. */

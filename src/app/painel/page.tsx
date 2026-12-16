@@ -44,6 +44,7 @@ import {
   limparAlertas,
   enviarPeloCorreio,
   marcarEntregue,
+  definirResponsavel,
   desmarcarEntregue,
   cancelarTeste,
   marcarPostado,
@@ -62,6 +63,8 @@ import { LoginForm } from "./LoginForm";
 import { SearchBox } from "./SearchBox";
 import { EtiquetaNova } from "./EtiquetaNova";
 import { ConfirmarEntrega } from "./ConfirmarEntrega";
+import { ResponsavelEntrega } from "./ResponsavelEntrega";
+import { lerResponsaveis, RESPONSAVEIS } from "@/lib/store/responsavel";
 import { AutoAtualizar } from "./AutoAtualizar";
 import { SubmitButton } from "./SubmitButton";
 import { Producao } from "./Producao";
@@ -583,6 +586,8 @@ export default async function PainelPage(props: PageProps<"/painel">) {
       canal: canalOf(order),
     })),
   ].sort((a, b) => b.order.createdAt.localeCompare(a.order.createdAt));
+  // Quem da equipe vai levar cada pedido (lembrete do painel).
+  const responsaveis = await lerResponsaveis(every.map((r) => r.order.id));
   // Pedidos simulados (Pix de mentira dos testes do preview) ficam fora das
   // contas e da lista; só aparecem em "Todos".
   const all = every.filter((r) => !r.order.simulated);
@@ -649,6 +654,7 @@ export default async function PainelPage(props: PageProps<"/painel">) {
               o.items.map((i) => i.name).join(" "),
               f?.invoice.number,
               f?.label.tracking,
+              responsaveis.get(o.id),
             ].join(" "),
           );
           return (
@@ -981,12 +987,32 @@ export default async function PainelPage(props: PageProps<"/painel">) {
     </div>
   );
 
+  // Pedido que alguém da equipe ainda vai entregar em mãos (mesma regra do "Marcar entregue").
+  const aEntregar = (o: Row["order"], f: Row["f"]) =>
+    !o.refundedAt &&
+    (f?.stage === "local" ||
+      ((o.origem || o.cupom) &&
+        (f?.stage === "ready" || f?.stage === "posted" || (o.cupom && f?.stage === "label"))));
+
   const estado = ({ order: o, f, st }: Row) => (
     <div className="flex min-w-0 flex-col items-start gap-1.5">
       <Badge tone={st.tone} icon={st.icon}>
         {st.label}
       </Badge>
       {f?.error && <p className="text-lk-fail text-xs">{f.error}</p>}
+      {aEntregar(o, f) && (
+        <ResponsavelEntrega
+          action={definirResponsavel}
+          id={o.id}
+          back={href({})}
+          atual={responsaveis.get(o.id) ?? ""}
+          opcoes={RESPONSAVEIS}
+        />
+      )}
+      {(f?.stage === "local-delivered" || (o.origem && f?.stage === "delivered")) &&
+        responsaveis.get(o.id) && (
+          <p className="text-lk-ink3 text-xs">Entregue por {responsaveis.get(o.id)}</p>
+        )}
       {o.status === "paid" && !o.bling?.orderId && o.bling?.error && (
         <p className="text-lk-fail text-xs">Não entrou no Bling: {o.bling.error}</p>
       )}
