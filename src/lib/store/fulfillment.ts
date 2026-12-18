@@ -92,6 +92,8 @@ export type Fulfillment = {
    */
   /** Era entrega própria e foi mandado pelo correio (serviço escolhido na cotação). */
   porCorreio?: { servico: string; at: string };
+  /** Era pelo correio e virou entrega em mãos (a etiqueta dele é cancelada à mão no Melhor Envio). */
+  emMaos?: { meId: string | null; carrier: string | null; tracking: string | null; at: string };
   reship?: {
     /** Serviço escolhido na cotação do modal (ex.: "me-27"); vale no lugar do automático. */
     servico?: string;
@@ -269,10 +271,10 @@ async function stepLabel(order: StoredOrder, f: Fulfillment) {
   // 1. Envio dessa compra: o que já guardamos, ou um que já tenha a tag do
   //    pedido no Melhor Envio (nunca cria um segundo).
   if (!f.label.meId) {
-    const existing = await findShipmentByTag(
-      order.id,
-      f.reship?.previous.map((p) => p.meId),
-    );
+    const existing = await findShipmentByTag(order.id, [
+      ...(f.reship?.previous.map((p) => p.meId) ?? []),
+      ...(f.emMaos?.meId ? [f.emMaos.meId] : []),
+    ]);
     if (existing) {
       f.label.meId = existing.id;
     } else {
@@ -579,6 +581,38 @@ async function toHandDelivery(orderId: string, f: Fulfillment) {
   await save(orderId, f);
   console.info(`[envio ${orderId}] cupom: etiqueta cancelada → entrega em mãos`);
   return true;
+}
+
+/**
+ * Pedido que ia pelo correio mas vai ser entregue em mãos (ex.: o cliente
+ * escolheu frete sem querer). Só antes de postar. A nota não muda; a etiqueta
+ * fica guardada em `emMaos` pra lembrar de cancelar no Melhor Envio e nunca é
+ * reaproveitada. O pedido vai pra "Entregar em mãos".
+ */
+export async function switchToHandDelivery(orderId: string) {
+  const f = await getFulfillment(orderId);
+  if (!f || !["label", "ready"].includes(f.stage) || f.label.status === "posted")
+    return { ok: false as const, error: "Só dá antes de postar" };
+  const order = await getOrder(orderId);
+  if (!order || order.origem) return { ok: false as const, error: "Pedido não encontrado" };
+  f.emMaos = {
+    meId: f.label.meId,
+    carrier: f.label.carrier ?? order.shipping.carrier ?? null,
+    tracking: f.label.tracking,
+    at: new Date().toISOString(),
+  };
+  f.label = {
+    meId: null,
+    status: null,
+    tracking: null,
+    trackingUrl: null,
+    printUrl: null,
+    savedInBling: false,
+  };
+  f.stage = "local";
+  f.error = null;
+  await save(orderId, f);
+  return { ok: true as const };
 }
 
 /** Marca a entrega própria como feita (botão do painel ou `&acao=entregue`). */

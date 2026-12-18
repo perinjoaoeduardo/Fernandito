@@ -19,7 +19,9 @@ export function OrderTimeline({
   shippingId: string;
   fulfillment: Fulfillment | null;
 }) {
-  const local = isLocalShipping(shippingId);
+  // Ia pelo correio e virou entrega em mãos (e não voltou pro correio depois).
+  const emMaos = Boolean(f?.emMaos && (!f.porCorreio || f.porCorreio.at < f.emMaos.at));
+  const local = isLocalShipping(shippingId) || emMaos;
   const stage = f?.stage ?? "invoice";
   const invoiceDone = Boolean(f?.invoice.key);
   // PDF da nota (DANFE): link novo a cada clique, buscado no Bling.
@@ -41,7 +43,7 @@ export function OrderTimeline({
           title: "Saiu pra entrega",
           done: reached(["local", "local-delivered"]),
           note:
-            shippingId === "local-amigos"
+            shippingId === "local-amigos" || emMaos
               ? "Entrega em mãos pela equipe Fernandito"
               : `Entrega própria em ${localCity(shippingId)}`,
         },

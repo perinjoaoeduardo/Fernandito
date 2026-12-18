@@ -46,6 +46,7 @@ import {
   marcarEntregue,
   definirResponsavel,
   desmarcarEntregue,
+  entregarEmMaos,
   cancelarTeste,
   marcarPostado,
   refazerEtiqueta,
@@ -63,6 +64,7 @@ import { LoginForm } from "./LoginForm";
 import { SearchBox } from "./SearchBox";
 import { EtiquetaNova } from "./EtiquetaNova";
 import { ConfirmarEntrega } from "./ConfirmarEntrega";
+import { EntregarEmMaos } from "./EntregarEmMaos";
 import { ResponsavelEntrega } from "./ResponsavelEntrega";
 import { lerResponsaveis, RESPONSAVEIS } from "@/lib/store/responsavel";
 import { AutoAtualizar } from "./AutoAtualizar";
@@ -1034,6 +1036,13 @@ export default async function PainelPage(props: PageProps<"/painel">) {
           Era entrega própria · mandado pelo correio{f.label.carrier ? ` (${f.label.carrier})` : ""}
         </p>
       )}
+      {f?.emMaos && f.stage === "local" && (
+        <p className="text-lk-hold text-xs">
+          Era pelo correio · cancelar a etiqueta
+          {f.emMaos.carrier ? ` ${f.emMaos.carrier}` : ""}
+          {f.emMaos.tracking ? ` (${f.emMaos.tracking})` : ""} no Melhor Envio
+        </p>
+      )}
       {f?.reship && (
         <p className="text-lk-ink3 text-xs">
           Etiqueta nova{f.label.carrier ? ` pela ${f.label.carrier}` : ""} · a da{" "}
@@ -1131,6 +1140,21 @@ export default async function PainelPage(props: PageProps<"/painel">) {
           </SubmitButton>
         </form>
       )}
+      {!o.origem &&
+        !o.cupom &&
+        !o.refundedAt &&
+        (f?.stage === "ready" || f?.stage === "label") &&
+        f.label.status !== "posted" && (
+          <EntregarEmMaos
+            action={entregarEmMaos}
+            id={o.id}
+            back={href({})}
+            nome={o.customer.name}
+            etiqueta={[f.label.carrier ?? o.shipping.carrier, f.label.tracking]
+              .filter(Boolean)
+              .join(" · ")}
+          />
+        )}
       {!o.origem && f?.label.meId && (f.stage === "ready" || f.stage === "posted") && (
         <EtiquetaNova
           action={refazerEtiqueta}

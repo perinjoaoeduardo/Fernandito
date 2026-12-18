@@ -15,6 +15,7 @@ import {
   unmarkLocalDelivered,
   reshipLabel,
   shipByMail,
+  switchToHandDelivery,
 } from "@/lib/store/fulfillment";
 import {
   advanceAvulsos,
@@ -103,6 +104,17 @@ export async function enviarPeloCorreio(form: FormData) {
   if (form.get("confirmo") !== "on") redirect(backTo(form));
   const servico = String(form.get("servico") ?? "");
   if (/^me-\d+$/.test(servico)) await shipByMail(String(form.get("id") ?? ""), servico);
+  redirect(backTo(form));
+}
+
+/**
+ * "Entregar em mãos": pedido que ia pelo correio (ainda não postado) passa pra
+ * entrega própria. A etiqueta é cancelada à mão no Melhor Envio.
+ */
+export async function entregarEmMaos(form: FormData) {
+  if (!(await painelAuthed())) redirect("/painel");
+  if (form.get("confirmo") !== "on") redirect(backTo(form));
+  await switchToHandDelivery(String(form.get("id") ?? ""));
   redirect(backTo(form));
 }
 
