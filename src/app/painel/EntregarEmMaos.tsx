@@ -15,12 +15,14 @@ export function EntregarEmMaos({
   back,
   nome,
   etiqueta,
+  cancelada,
 }: {
   action: (form: FormData) => Promise<void>;
   id: string;
   back: string;
   nome: string;
   etiqueta: string;
+  cancelada: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -67,10 +69,12 @@ export function EntregarEmMaos({
           <p className="text-lk-ink">
             O pedido sai do correio e vai pra <b>Entregar em mãos</b>. A nota continua a mesma.
           </p>
-          <p className="bg-lk-hold-bg text-lk-hold rounded-md px-2.5 py-1.5 text-xs">
-            Depois, cancela a etiqueta no Melhor Envio pra receber o saldo de volta. Se o pacote
-            já foi postado, não usa isso.
-          </p>
+          {!cancelada && (
+            <p className="bg-lk-hold-bg text-lk-hold rounded-md px-2.5 py-1.5 text-xs">
+              Depois, cancela a etiqueta no Melhor Envio pra receber o saldo de volta. Se o pacote
+              já foi postado, não usa isso.
+            </p>
+          )}
           <label className="flex cursor-pointer items-start gap-2">
             <input type="checkbox" name="confirmo" required className="mt-1" />
             <span>Confirmo que vamos entregar em mãos pra {nome}</span>

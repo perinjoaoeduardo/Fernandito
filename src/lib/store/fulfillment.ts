@@ -93,7 +93,14 @@ export type Fulfillment = {
   /** Era entrega própria e foi mandado pelo correio (serviço escolhido na cotação). */
   porCorreio?: { servico: string; at: string };
   /** Era pelo correio e virou entrega em mãos (a etiqueta dele é cancelada à mão no Melhor Envio). */
-  emMaos?: { meId: string | null; carrier: string | null; tracking: string | null; at: string };
+  emMaos?: {
+    meId: string | null;
+    carrier: string | null;
+    tracking: string | null;
+    at: string;
+    /** A etiqueta já estava cancelada no Melhor Envio (nada pra cancelar). */
+    canceled?: boolean;
+  };
   reship?: {
     /** Serviço escolhido na cotação do modal (ex.: "me-27"); vale no lugar do automático. */
     servico?: string;
@@ -589,10 +596,33 @@ async function toHandDelivery(orderId: string, f: Fulfillment) {
  * fica guardada em `emMaos` pra lembrar de cancelar no Melhor Envio e nunca é
  * reaproveitada. O pedido vai pra "Entregar em mãos".
  */
+export function canSwitchToHand(f: Fulfillment | null) {
+  if (!f) return false;
+  // Etiqueta cancelada no Melhor Envio: nada está com a transportadora.
+  if (f.label.status === "canceled") return ["label", "ready", "posted"].includes(f.stage);
+  if (f.label.status === "posted" || f.label.postedAt) return false;
+  // "Já postei" marcado à mão, mas a transportadora nunca registrou a postagem.
+  return ["label", "ready"].includes(f.stage) || (f.stage === "posted" && !!f.label.postedByHand);
+}
+
 export async function switchToHandDelivery(orderId: string) {
+  // Mesma trava do envio automático: uma conferência no meio não desfaz a troca.
+  const owner = crypto.randomUUID();
+  const lock = `fulfill-lock:${orderId}`;
+  for (let i = 0; !(await kvSetNX(lock, owner, 90)); i++) {
+    if (i >= 10) return { ok: false as const, error: "Pedido ocupado, tenta de novo" };
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  try {
+    return await switchLocked(orderId);
+  } finally {
+    await kvReleaseLock(lock, owner).catch(() => {});
+  }
+}
+
+async function switchLocked(orderId: string) {
   const f = await getFulfillment(orderId);
-  if (!f || !["label", "ready"].includes(f.stage) || f.label.status === "posted")
-    return { ok: false as const, error: "Só dá antes de postar" };
+  if (!f || !canSwitchToHand(f)) return { ok: false as const, error: "Só dá antes de postar" };
   const order = await getOrder(orderId);
   if (!order || order.origem) return { ok: false as const, error: "Pedido não encontrado" };
   f.emMaos = {
@@ -600,6 +630,7 @@ export async function switchToHandDelivery(orderId: string) {
     carrier: f.label.carrier ?? order.shipping.carrier ?? null,
     tracking: f.label.tracking,
     at: new Date().toISOString(),
+    canceled: f.label.status === "canceled",
   };
   f.label = {
     meId: null,

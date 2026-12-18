@@ -30,6 +30,7 @@ import { listLeads } from "@/lib/leads";
 import { painelAuthed } from "@/lib/painel";
 import { ALL_SET } from "@/lib/store/checkout";
 import {
+  canSwitchToHand,
   getFulfillments,
   maybeAdvanceFulfillments,
   type FulfillStage,
@@ -1036,7 +1037,7 @@ export default async function PainelPage(props: PageProps<"/painel">) {
           Era entrega própria · mandado pelo correio{f.label.carrier ? ` (${f.label.carrier})` : ""}
         </p>
       )}
-      {f?.emMaos && f.stage === "local" && (
+      {f?.emMaos && !f.emMaos.canceled && f.stage === "local" && (
         <p className="text-lk-hold text-xs">
           Era pelo correio · cancelar a etiqueta
           {f.emMaos.carrier ? ` ${f.emMaos.carrier}` : ""}
@@ -1143,14 +1144,14 @@ export default async function PainelPage(props: PageProps<"/painel">) {
       {!o.origem &&
         !o.cupom &&
         !o.refundedAt &&
-        (f?.stage === "ready" || f?.stage === "label") &&
-        f.label.status !== "posted" && (
+        canSwitchToHand(f ?? null) && (
           <EntregarEmMaos
             action={entregarEmMaos}
             id={o.id}
             back={href({})}
             nome={o.customer.name}
-            etiqueta={[f.label.carrier ?? o.shipping.carrier, f.label.tracking]
+            cancelada={f?.label.status === "canceled"}
+            etiqueta={[f?.label.carrier ?? o.shipping.carrier, f?.label.tracking]
               .filter(Boolean)
               .join(" · ")}
           />
