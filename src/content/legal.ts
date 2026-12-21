@@ -29,7 +29,7 @@ export const LEGAL: Record<"termos" | "privacidade" | "trocas", LegalFrame> = {
       { icon: "pix", text: "Pagamento por Pix. O pedido só vale depois do pagamento confirmado." },
       {
         icon: "truck",
-        text: "Entrega própria em Porto Alegre; no resto do Brasil, por transportadora.",
+        text: "Entrega própria em Porto Alegre, Caxias do Sul, Capão da Canoa e Xangri-lá (Atlântida); no resto do Brasil, por transportadora.",
       },
       { icon: "back", text: "Desistiu? Tu tem 7 dias depois de receber, com reembolso integral." },
       { icon: "receipt", text: "Chegou com defeito? Até 30 dias pra trocar ou receber de volta." },

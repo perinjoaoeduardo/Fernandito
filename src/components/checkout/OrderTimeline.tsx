@@ -5,7 +5,7 @@ import type { Fulfillment } from "@/lib/store/fulfillment";
 /**
  * Linha do tempo do pedido (página /pedido/[id]/confirmado). Lê o estado do
  * envio automático (`fulfill:<id>`): pago → nota → etiqueta com rastreio →
- * postado → entregue. Entrega própria (Porto Alegre, Caxias do Sul): pago → nota → saiu pra entrega →
+ * postado → entregue. Entrega própria (POA, Caxias, Capão, Xangri-lá): pago → nota → saiu pra entrega →
  * entregue. Tudo do servidor; a página se atualiza sozinha (AutoRefresh).
  */
 export function OrderTimeline({
