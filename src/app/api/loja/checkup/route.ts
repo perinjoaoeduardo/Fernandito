@@ -333,7 +333,7 @@ export async function GET(request: NextRequest) {
               `${x.company?.name ?? "?"} ${x.name ?? ""}: ${x.error ? `ERRO ${x.error}` : `R$ ${x.custom_price ?? x.price}`}`,
           )
           .join(" | ") || "nenhum serviço"),
-    fix: "Nenhuma transportadora liberada (Jadlog, J&T, Loggi, LATAM) com preço: conferir no Melhor Envio se estão ativas e com o ponto de postagem (Pegaki). Outro CEP: &cep=…",
+    fix: "Nenhuma transportadora liberada (Jadlog, J&T, Loggi) com preço: conferir no Melhor Envio se estão ativas e com o ponto de postagem (Pegaki). Outro CEP: &cep=…",
   });
 
   const meHook = await kvGet("me:webhook:last").catch(() => null);

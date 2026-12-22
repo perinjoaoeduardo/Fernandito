@@ -134,12 +134,13 @@ export const ORIGIN_CEP = (process.env.MELHOR_ENVIO_CEP_ORIGEM?.trim() || "90430
   "",
 );
 const CACHE_SECONDS = 60 * 60;
-/** Transportadoras do checkout (nome da empresa no Melhor Envio). As 4 postam
- * no mesmo ponto Pegaki (Av. Benjamin Constant, 917, escolhido no painel do
- * Melhor Envio, 20/10). Correios não: não levam bebida alcoólica. */
-export const ALLOWED_CARRIERS = ["Jadlog", "J&T Express", "Loggi", "LATAM Cargo"];
-// O nome varia no Melhor Envio ("JeT", "J&T", "Latam Cargo"...): compara assim.
-const CARRIER_MATCH = [/jadlog/i, /j\s*(&|e)\s*t/i, /loggi/i, /latam/i];
+/** Transportadoras do checkout (nome da empresa no Melhor Envio). Postam no
+ * ponto Pegaki (Av. Benjamin Constant, 917, escolhido no painel do Melhor
+ * Envio, 20/10). Correios não: não levam bebida alcoólica. LATAM Cargo saiu
+ * em 22/12/2026 (problemas repetidos com os envios). */
+export const ALLOWED_CARRIERS = ["Jadlog", "J&T Express", "Loggi"];
+// O nome varia no Melhor Envio ("JeT", "J&T"...): compara assim.
+const CARRIER_MATCH = [/jadlog/i, /j\s*(&|e)\s*t/i, /loggi/i];
 
 /** A transportadora é uma das liberadas? */
 export function isAllowedCarrier(name: string | undefined) {
