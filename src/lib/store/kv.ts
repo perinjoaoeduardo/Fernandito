@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import Redis from "ioredis";
 
 /**
@@ -143,6 +144,80 @@ export async function kvMGet(...keys: string[]): Promise<(string | null)[]> {
   if (inMemory()) return keys.map(memGet);
   const [values] = await run([["MGET", ...keys]]);
   return ((values as (string | null)[] | null) ?? keys.map(() => null)).map((v) => v ?? null);
+}
+
+// ── Leitura em bloco que só baixa o que mudou ──────────────────────────────
+// O painel lê todos os pedidos a cada abertura e isso estourou o tráfego do
+// Upstash (10 GB em dez/2026). A instância guarda o último valor de cada chave
+// e manda a impressão digital dele: o Redis confere com o valor de agora e só
+// devolve o que for diferente. O resultado é sempre o atual, nunca um cache
+// vencido. A imagem do QR do Pix (vários KB) nunca vem.
+const globalSeen = globalThis as unknown as {
+  __fernanditoSeen?: Map<string, { value: string; hash: string }>;
+};
+const seen = (globalSeen.__fernanditoSeen ??= new Map());
+const SEEN_MAX = 20_000;
+const HASH_LEN = 16;
+let changedScriptBroken = false;
+
+// Resposta por chave: "0" não existe · "=" igual ao que a instância tem · "+valor".
+const CHANGED_SCRIPT = `
+local values = redis.call("MGET", unpack(KEYS))
+local out = {}
+for i = 1, #KEYS do
+  local v = values[i]
+  if not v then
+    out[i] = "0"
+  else
+    v = string.gsub(v, '"qrCodeBase64":"[^"]*"', '"qrCodeBase64":""')
+    if ARGV[i] ~= "" and redis.sha1hex and string.sub(redis.sha1hex(v), 1, ${HASH_LEN}) == ARGV[i] then
+      out[i] = "="
+    else
+      out[i] = "+" .. v
+    end
+  end
+end
+return out`;
+
+/** `kvMGet` pra listas grandes: baixa só o que mudou (sem a imagem do QR do Pix). */
+export async function kvMGetChanged(...keys: string[]): Promise<(string | null)[]> {
+  if (keys.length === 0) return [];
+  if (keys.length > 200) {
+    const out: (string | null)[] = [];
+    for (let i = 0; i < keys.length; i += 200)
+      out.push(...(await kvMGetChanged(...keys.slice(i, i + 200))));
+    return out;
+  }
+  if (inMemory() || changedScriptBroken) return kvMGet(...keys);
+  const known = keys.map((k) => seen.get(k));
+  let reply: string[];
+  try {
+    const [result] = await run([
+      ["EVAL", CHANGED_SCRIPT, keys.length, ...keys, ...known.map((k) => k?.hash ?? "")],
+    ]);
+    reply = result as string[];
+  } catch (error) {
+    const message = (error as Error).message;
+    console.error("[redis] leitura do que mudou falhou:", message);
+    const values = await kvMGet(...keys);
+    // O banco responde mas recusa o script: não insiste nesta instância.
+    if (!/HTTP|timeout|abort|fetch/i.test(message)) changedScriptBroken = true;
+    return values;
+  }
+  if (seen.size > SEEN_MAX) seen.clear();
+  return keys.map((key, i) => {
+    if (reply[i] === "=") return known[i]!.value;
+    if (reply[i] === "0") {
+      seen.delete(key);
+      return null;
+    }
+    const value = reply[i].slice(1);
+    seen.set(key, {
+      value,
+      hash: createHash("sha1").update(value).digest("hex").slice(0, HASH_LEN),
+    });
+    return value;
+  });
 }
 
 /** Grava (com validade opcional em segundos). */

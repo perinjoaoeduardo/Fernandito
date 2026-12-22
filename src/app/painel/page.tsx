@@ -53,7 +53,7 @@ import {
   refazerEtiqueta,
   sair,
 } from "./actions";
-import { advanceAvulsos, avulsoAsRow, listAvulsos } from "@/lib/store/avulsos";
+import { avulsoAsRow, listAvulsos, maybeAdvanceAvulsos } from "@/lib/store/avulsos";
 import { entreguesFora } from "@/lib/store/fora-do-site";
 import { garantirIniciais, listarCaixas, PESSOAS, type Pessoa } from "@/lib/caixas";
 import { CaixasView } from "./Caixas";
@@ -482,7 +482,7 @@ export default async function PainelPage(props: PageProps<"/painel">) {
   const fulfillments = await getFulfillments(orders.map((o) => o.id));
   // Envios fora do site (bonificação / venda manual) entram na mesma lista,
   // com a tag "Fora do site". Não contam em faturado, vendas nem ticket médio.
-  after(() => advanceAvulsos());
+  after(() => maybeAdvanceAvulsos());
   // Vendas fora do site (Bling): sem nada guardado ainda → busca agora; velho →
   // mostra o que tem e atualiza depois da resposta.
   let manual = manualStored;

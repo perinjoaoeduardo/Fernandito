@@ -14,7 +14,7 @@ import {
 import {
   IS_PRODUCTION,
   kvGet,
-  kvMGet,
+  kvMGetChanged,
   kvReleaseLock,
   kvSAdd,
   kvSMembers,
@@ -154,7 +154,7 @@ export async function getFulfillments(orderIds: string[]): Promise<(Fulfillment 
   const out: (Fulfillment | null)[] = [];
   const CHUNK = 100;
   for (let from = 0; from < orderIds.length; from += CHUNK) {
-    const values = await kvMGet(...orderIds.slice(from, from + CHUNK).map(key));
+    const values = await kvMGetChanged(...orderIds.slice(from, from + CHUNK).map(key));
     for (const raw of values) out.push(raw ? (JSON.parse(raw) as Fulfillment) : null);
   }
   return out;

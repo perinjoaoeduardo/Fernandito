@@ -1,7 +1,7 @@
 import "server-only";
 import { bling, isBlingConnected } from "@/lib/bling/client";
 import { ALL_SET } from "@/lib/store/checkout";
-import { kvGet, kvSet, kvSMembers } from "@/lib/store/kv";
+import { kvMGetChanged, kvSet, kvSMembers } from "@/lib/store/kv";
 
 /**
  * Vendas fora do site (venda manual e bonificação/brinde), lidas das notas
@@ -128,7 +128,7 @@ function whoGets(nfe: NfeDetail) {
 }
 
 export async function getManualSales(): Promise<Store | null> {
-  const raw = await kvGet(KEY);
+  const [raw] = await kvMGetChanged(KEY);
   return raw ? (JSON.parse(raw) as Store) : null;
 }
 

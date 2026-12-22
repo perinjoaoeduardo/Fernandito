@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { BLING_ADMIN_KEY } from "@/lib/bling/client";
-import { kvMGet, kvSAdd, kvSet, kvSMembers } from "@/lib/store/kv";
+import { kvMGetChanged, kvSAdd, kvSet, kvSMembers } from "@/lib/store/kv";
 import { csvSafe } from "@/lib/csv";
 
 /**
@@ -31,7 +31,7 @@ export async function saveLead(input: z.infer<typeof leadSchema>) {
 
 export async function listLeads(): Promise<Lead[]> {
   const ids = await kvSMembers(SET);
-  const leads = ids.length ? await kvMGet(...ids.map((id) => `lead:${id}`)) : [];
+  const leads = ids.length ? await kvMGetChanged(...ids.map((id) => `lead:${id}`)) : [];
   return leads
     .filter((raw): raw is string => Boolean(raw))
     .map((raw) => JSON.parse(raw) as Lead)

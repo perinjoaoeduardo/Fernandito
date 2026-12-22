@@ -2,7 +2,9 @@ import { timingSafeEqual } from "node:crypto";
 import { isBlingConnected, refreshTokens } from "@/lib/bling/client";
 import { syncManualSales } from "@/lib/bling/manual";
 import { retryPendingBaixas, retryPendingBlingOrders } from "@/lib/bling/orders";
-import { reconcileOpenOrders } from "@/lib/store/checkout";
+import { ALL_SET, reconcileOpenOrders } from "@/lib/store/checkout";
+import { kvSMembers } from "@/lib/store/kv";
+import { slimPaidOrders } from "@/lib/store/orders";
 import { advanceAllFulfillments } from "@/lib/store/fulfillment";
 import { isAdmin } from "@/lib/leads";
 import { meToken } from "@/lib/melhor-envio";
@@ -32,7 +34,11 @@ export async function GET(request: Request) {
     console.error("[cron] conferência de Pix falhou:", error.message);
     return [];
   });
-  if (!(await isBlingConnected())) return Response.json({ connected: false, reconciled });
+  const qrApagados = await kvSMembers(ALL_SET)
+    .then(slimPaidOrders)
+    .catch((error: Error) => error.message);
+  if (!(await isBlingConnected()))
+    return Response.json({ connected: false, reconciled, qrApagados });
   try {
     await refreshTokens(true);
   } catch (error) {
@@ -42,5 +48,5 @@ export async function GET(request: Request) {
   await retryPendingBaixas();
   const shipping = await advanceAllFulfillments().catch((error: Error) => error.message);
   const foraDoSite = (await syncManualSales())?.sales.length ?? 0;
-  return Response.json({ connected: true, reconciled, retried, shipping, foraDoSite });
+  return Response.json({ connected: true, reconciled, retried, shipping, foraDoSite, qrApagados });
 }

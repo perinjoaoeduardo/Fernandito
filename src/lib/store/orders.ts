@@ -2,7 +2,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import type { Address, Customer } from "@/lib/order";
 import type { ShippingOption } from "@/lib/shipping";
-import { kvMGet, kvSAdd, kvSet, kvSetNX } from "@/lib/store/kv";
+import { kvEval, kvMGet, kvMGetChanged, kvSAdd, kvSet, kvSetNX } from "@/lib/store/kv";
 
 /**
  * Pedido salvo no servidor (Redis, chave `order:<id>`). Nasce "pending"
@@ -130,7 +130,8 @@ export async function getOrder(id: string): Promise<StoredOrder | null> {
   return order;
 }
 
-/** Vários pedidos de uma vez (uma ida ao banco a cada 100), pro painel. */
+/** Vários pedidos de uma vez (uma ida ao banco a cada 100), pro painel. Vem sem
+ * a imagem do QR do Pix: só pra mostrar, nunca regravar um pedido daqui. */
 export async function getOrders(ids: string[]): Promise<(StoredOrder | null)[]> {
   const valid = ids.map((id) => (/^[\w-]{6,40}$/.test(id) ? id : null));
   const out: (StoredOrder | null)[] = valid.map(() => null);
@@ -138,7 +139,7 @@ export async function getOrders(ids: string[]): Promise<(StoredOrder | null)[]> 
   for (let from = 0; from < valid.length; from += CHUNK) {
     const part = valid.slice(from, from + CHUNK);
     const keys = part.flatMap((id) => (id ? [`order:${id}`, `paid:${id}`] : ["x:-", "x:-"]));
-    const values = await kvMGet(...keys);
+    const values = await kvMGetChanged(...keys);
     part.forEach((id, i) => {
       const raw = values[i * 2];
       if (!id || !raw) return;
@@ -165,7 +166,40 @@ export async function setPaidMarker(id: string, paidAt: string) {
 }
 
 export async function saveOrder(order: StoredOrder) {
-  await kvSet(`order:${order.id}`, JSON.stringify(order), ORDER_TTL);
+  // Pago: a imagem do QR não serve pra mais nada e é a maior parte do pedido.
+  const stored =
+    order.status === "paid" && order.pix?.qrCodeBase64
+      ? { ...order, pix: { ...order.pix, qrCodeBase64: "" } }
+      : order;
+  await kvSet(`order:${order.id}`, JSON.stringify(stored), ORDER_TTL);
+}
+
+// Dentro do Redis (atômico e sem baixar o pedido); a validade continua a mesma.
+const SLIM_SCRIPT = `
+local slimmed = 0
+for i = 1, #KEYS, 2 do
+  if redis.call("EXISTS", KEYS[i + 1]) == 1 then
+    local v = redis.call("GET", KEYS[i])
+    if v then
+      local novo, n = string.gsub(v, '"qrCodeBase64":"[^"]+"', '"qrCodeBase64":""')
+      if n > 0 then
+        redis.call("SET", KEYS[i], novo, "KEEPTTL")
+        slimmed = slimmed + 1
+      end
+    end
+  end
+end
+return slimmed`;
+
+/** Tira a imagem do QR dos pedidos já pagos (cron diário). Devolve quantos. */
+export async function slimPaidOrders(allIds: string[]) {
+  const ids = allIds.filter((id) => /^[\w-]{6,40}$/.test(id));
+  let slimmed = 0;
+  for (let from = 0; from < ids.length; from += 100) {
+    const keys = ids.slice(from, from + 100).flatMap((id) => [`order:${id}`, `paid:${id}`]);
+    slimmed += Number((await kvEval(SLIM_SCRIPT, keys, [])) ?? 0);
+  }
+  return slimmed;
 }
 
 /** Só o que a tela do pedido precisa — sem CPF, e-mail ou telefone. */

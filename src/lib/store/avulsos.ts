@@ -1,6 +1,6 @@
 import "server-only";
 import { trackShipment } from "@/lib/melhor-envio-label";
-import { kvGet, kvMGet, kvSAdd, kvSet, kvSMembers } from "@/lib/store/kv";
+import { kvGet, kvMGetChanged, kvSAdd, kvSet, kvSetNX, kvSMembers } from "@/lib/store/kv";
 import type { StoredOrder } from "@/lib/store/orders";
 import type { Fulfillment } from "@/lib/store/fulfillment";
 
@@ -56,7 +56,7 @@ export async function saveAvulso(a: Avulso) {
 export async function listAvulsos(): Promise<Avulso[]> {
   const ids = await kvSMembers(SET);
   if (!ids.length) return [];
-  const raw = await kvMGet(...ids.map(key));
+  const raw = await kvMGetChanged(...ids.map(key));
   return raw
     .map((r) => (r ? (JSON.parse(r) as Avulso) : null))
     .filter((a): a is Avulso => a !== null)
@@ -99,6 +99,15 @@ export async function unmarkAvulsoDelivered(id: string) {
   if (a.status === "delivered") a.status = "posted";
   await saveAvulso(a);
   return a;
+}
+
+/** Oportunista (abertura do painel): no máximo a cada 5 min no site inteiro. */
+export async function maybeAdvanceAvulsos() {
+  try {
+    if (await kvSetNX("avulsos:tick", "1", 5 * 60)) await advanceAvulsos();
+  } catch (error) {
+    console.error("[avulsos] oportunista:", (error as Error).message);
+  }
 }
 
 /** Confere o rastreio no Melhor Envio (mesma regra dos pedidos do site). */
