@@ -326,6 +326,7 @@ export const NAV = {
    * menu de cima, no menu do celular e no rodapé. Somem no pré-lançamento. */
   links: [
     { label: "Início", href: "/" },
+    { label: "Onde encontrar", href: "/onde-encontrar" },
     { label: "Contato", href: "/contato" },
   ],
   whatsappLabel: "Fale no WhatsApp",

@@ -598,3 +598,60 @@ body:has([data-pix-page]) [data-cart-ui] {
 .mp-cartao button[type="submit"]:hover:not(:disabled) {
   background-color: #405139 !important;
 }
+
+/* ── Onde encontrar (mapa) ──────────────────────────────────────────────── */
+.onde-mapa {
+  font-family: var(--font-courier-prime), "Courier New", monospace;
+}
+.onde-pino {
+  width: 44px;
+  height: 48px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 48'%3E%3Cpath d='M22 46C22 46 37 30 37 18.5A15 15 0 1 0 7 18.5C7 30 22 46 22 46Z' fill='%23243022' stroke='%23E6E6CB' stroke-width='2.5'/%3E%3Ccircle cx='22' cy='18.5' r='5.5' fill='%23E6E6CB'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+.onde-pino[data-ativo] {
+  z-index: 3;
+  width: 58px;
+  height: 63px;
+}
+.onde-cidade {
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 2.5px solid #e6e6cb;
+  border-radius: 9999px;
+  background: #243022;
+  color: #e6e6cb;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+.onde-pino:focus-visible,
+.onde-cidade:focus-visible {
+  outline: 3px solid #243022;
+  outline-offset: 2px;
+}
+.onde-mapa[data-perto="false"] .onde-pino,
+.onde-mapa[data-perto="true"] .onde-cidade,
+.onde-pino[data-fora],
+.onde-cidade[data-fora] {
+  display: none;
+}
+.onde-mapa .maplibregl-ctrl-group {
+  border-radius: 12px;
+  background: #e6e6cb;
+}
+.onde-mapa .maplibregl-ctrl-group button {
+  width: 40px;
+  height: 40px;
+}
+.onde-eu {
+  width: 20px;
+  height: 20px;
+  border: 3px solid #fff;
+  border-radius: 9999px;
+  background: #2f6fd6;
+  box-shadow: 0 0 0 6px rgb(47 111 214 / 0.25);
+}

@@ -9,7 +9,8 @@ import type { NextConfig } from "next";
  *   (golpe de página falsa por cima da verdadeira — clickjacking).
  * - Referrer-Policy: links pra fora levam só o domínio, nunca o caminho
  *   (a página do pedido tem o id secreto na URL).
- * - Permissions-Policy: câmera, microfone, localização etc. desligados.
+ * - Permissions-Policy: câmera, microfone etc. desligados. Localização só
+ *   no próprio site ("Perto de mim" em /onde-encontrar).
  * - base-uri / form-action / object-src: fecham truques comuns de injeção.
  * Sem `script-src` de propósito: restringir scripts no Next exige nonce em
  * todo script inline e quebraria animações/hidratação — dá pra fazer depois.
@@ -21,7 +22,7 @@ const SECURITY_HEADERS = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   {
     key: "Permissions-Policy",
-    value: "camera=(), microphone=(), geolocation=(), usb=(), payment=()",
+    value: "camera=(), microphone=(), geolocation=(self), usb=(), payment=()",
   },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   {
