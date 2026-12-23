@@ -144,9 +144,17 @@ async function natureNames(): Promise<Map<number, string>> {
   return new Map(page.data.map((n) => [n.id, n.descricao]));
 }
 
-function since() {
-  const d = new Date(Date.now() - DAYS * 24 * 60 * 60 * 1000);
-  return `${d.toISOString().slice(0, 10)} 00:00:00`;
+/** Período da busca. As DUAS datas: só com a inicial, o Bling devolve uns 30
+ * dias a partir dela (desde 23/12/2026) e a lista vinha vazia. */
+function periodo() {
+  const dia = (dias: number) =>
+    new Date(Date.now() + dias * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return new URLSearchParams({
+    dataEmissaoInicial: `${dia(-DAYS)} 00:00:00`,
+    dataEmissaoFinal: `${dia(1)} 23:59:59`,
+  })
+    .toString()
+    .replaceAll("+", "%20");
 }
 
 /** Confere as notas de saída no Bling e atualiza a lista. Nunca lança. */
@@ -160,13 +168,17 @@ export async function syncManualSales(): Promise<Store | null> {
     const siteOrders = new Set(await kvSMembers(ALL_SET));
 
     const list: NfeListItem[] = [];
-    for (let page = 1; page <= 5; page++) {
+    for (let page = 1; page <= 20; page++) {
       const res = await bling<Page<NfeListItem>>(
-        `/nfe?tipo=1&limite=100&pagina=${page}&dataEmissaoInicial=${encodeURIComponent(since())}`,
+        `/nfe?tipo=1&limite=100&pagina=${page}&${periodo()}`,
       );
       list.push(...res.data);
       if (res.data.length < 100) break;
     }
+    // Sumiu mais da metade das notas de uma vez: é o Bling respondendo errado,
+    // não cancelamento. Fica com o que já tinha (cai no catch).
+    if (list.length < (known.size + ignored.size) / 2)
+      throw new Error("o Bling devolveu a lista de notas incompleta");
 
     let names: Map<number, string> | null = null;
     let fetched = 0;
