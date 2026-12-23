@@ -16,6 +16,7 @@ import {
   reshipLabel,
   shipByMail,
   switchToHandDelivery,
+  usarNotaNova,
 } from "@/lib/store/fulfillment";
 import {
   advanceAvulsos,
@@ -130,6 +131,14 @@ export async function marcarEntregue(form: FormData) {
   if (id.startsWith("NF ")) await markNfDelivered(id.slice(3));
   else if (!(await markAvulsoDelivered(id))) await markLocalDelivered(id);
   // Volta pra mesma lista (filtro, busca e página) em que a pessoa estava.
+  redirect(backTo(form));
+}
+
+/** Etiqueta recusada porque a nota está em outro envio: usa outra nota. */
+export async function trocarNota(form: FormData) {
+  if (!(await painelAuthed())) redirect("/painel");
+  const numero = Number(String(form.get("nota") ?? "").replace(/\D/g, ""));
+  if (numero > 0) await usarNotaNova(String(form.get("id") ?? ""), numero);
   redirect(backTo(form));
 }
 

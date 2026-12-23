@@ -101,6 +101,8 @@ export type Fulfillment = {
     /** A etiqueta já estava cancelada no Melhor Envio (nada pra cancelar). */
     canceled?: boolean;
   };
+  /** Reenvio com outra nota: a que valia antes. */
+  notaAnterior?: { number: string | null; at: string };
   reship?: {
     /** Serviço escolhido na cotação do modal (ex.: "me-27"); vale no lugar do automático. */
     servico?: string;
@@ -618,6 +620,66 @@ export async function switchToHandDelivery(orderId: string) {
   } finally {
     await kvReleaseLock(lock, owner).catch(() => {});
   }
+}
+
+/** O Melhor Envio não aceita a mesma nota em dois envios ativos (ex.: o
+ * primeiro ainda está voltando): só sai etiqueta com outra nota. */
+export function precisaNotaNova(f: Fulfillment | null) {
+  return f?.stage === "label" && /NF-e já está vinculada|^Nota nova:/i.test(f.error ?? "");
+}
+
+/**
+ * Troca a nota do pedido por outra já autorizada no Bling (reenvio) e compra a
+ * etiqueta com ela. Só vale nota do mesmo cliente e do mesmo valor.
+ */
+export async function usarNotaNova(orderId: string, numero: number) {
+  const owner = crypto.randomUUID();
+  const lock = `fulfill-lock:${orderId}`;
+  for (let i = 0; !(await kvSetNX(lock, owner, 90)); i++) {
+    if (i >= 10) return;
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  try {
+    const [f, order] = [await getFulfillment(orderId), await getOrder(orderId)];
+    if (!f || !order || !precisaNotaNova(f)) return;
+    try {
+      const lista = await bling<{ data: BlingNfe[] }>(`/nfe?tipo=1&numero=${numero}`);
+      const achada = lista.data.find((n) => Number(n.numero) === numero);
+      if (!achada) throw new Error(`não achei a nota ${numero} no Bling`);
+      const nfe = (
+        await bling<{
+          data: BlingNfe & { valorNota?: number; contato?: { numeroDocumento?: string } };
+        }>(`/nfe/${achada.id}`)
+      ).data;
+      const digitos = (v?: string) => (v ?? "").replace(/\D/g, "");
+      if (!NFE_OK.includes(nfe.situacao ?? 0) || !nfe.chaveAcesso)
+        throw new Error(`a nota ${numero} não está autorizada`);
+      if (nfe.chaveAcesso === f.invoice.key) throw new Error("essa é a nota que já está no pedido");
+      if (digitos(nfe.contato?.numeroDocumento) !== digitos(order.customer.cpf))
+        throw new Error(`a nota ${numero} é de outro cliente`);
+      if (Math.round((nfe.valorNota ?? 0) * 100) !== order.totalCents)
+        throw new Error(`a nota ${numero} tem outro valor`);
+      f.notaAnterior = { number: f.invoice.number, at: new Date().toISOString() };
+      f.invoice = {
+        ...f.invoice,
+        id: nfe.id,
+        number: nfe.numero ?? null,
+        key: nfe.chaveAcesso,
+        status: nfe.situacao ?? null,
+        danfeUrl: nfe.linkDanfe ?? nfe.linkPDF ?? null,
+      };
+      f.error = null;
+      console.info(`[envio ${orderId}] nota trocada: ${f.notaAnterior.number} → ${nfe.numero}`);
+    } catch (error) {
+      f.error = `Nota nova: ${(error as Error).message}`;
+    }
+    await save(orderId, f);
+    if (f.error) return;
+    await kvSAdd(QUEUE, orderId);
+  } finally {
+    await kvReleaseLock(lock, owner).catch(() => {});
+  }
+  await advanceFulfillment(orderId);
 }
 
 async function switchLocked(orderId: string) {

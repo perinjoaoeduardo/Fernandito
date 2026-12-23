@@ -31,6 +31,7 @@ import { painelAuthed } from "@/lib/painel";
 import { ALL_SET } from "@/lib/store/checkout";
 import {
   canSwitchToHand,
+  precisaNotaNova,
   getFulfillments,
   maybeAdvanceFulfillments,
   type FulfillStage,
@@ -47,6 +48,7 @@ import {
   marcarEntregue,
   definirResponsavel,
   trocarOrigem,
+  trocarNota,
   desmarcarEntregue,
   entregarEmMaos,
   cancelarTeste,
@@ -1007,6 +1009,27 @@ export default async function PainelPage(props: PageProps<"/painel">) {
         {st.label}
       </Badge>
       {f?.error && <p className="text-lk-fail text-xs">{f.error}</p>}
+      {f && precisaNotaNova(f) && (
+        <form action={trocarNota} className="flex items-center gap-2">
+          <input type="hidden" name="id" value={o.id} />
+          <input type="hidden" name="back" value={href({})} />
+          <input
+            name="nota"
+            required
+            inputMode="numeric"
+            pattern="[0-9]{1,9}"
+            aria-label="Número da nota nova"
+            placeholder="Nº da nota nova"
+            className="border-lk-border h-9 w-36 rounded-lg border bg-white px-2.5 text-base sm:text-sm"
+          />
+          <SubmitButton variant="primary" size="sm" pending="Comprando…">
+            Usar nota
+          </SubmitButton>
+        </form>
+      )}
+      {f?.notaAnterior && (
+        <p className="text-lk-ink3 text-xs">Reenvio · a nota antiga era a {f.notaAnterior.number}</p>
+      )}
       {aEntregar(o, f) && (
         <ResponsavelEntrega
           action={definirResponsavel}
@@ -1051,7 +1074,7 @@ export default async function PainelPage(props: PageProps<"/painel">) {
       {f?.reship && (
         <p className="text-lk-ink3 text-xs">
           Etiqueta nova{f.label.carrier ? ` pela ${f.label.carrier}` : ""} · a da{" "}
-          {f.reship.previous.at(-1)?.carrier ?? "transportadora anterior"} foi cancelada
+          {f.reship.previous.at(-1)?.carrier ?? "transportadora anterior"} não vale mais
         </p>
       )}
       <p className="flex flex-wrap gap-x-3">
