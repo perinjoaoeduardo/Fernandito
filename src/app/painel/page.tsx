@@ -1202,13 +1202,7 @@ export default async function PainelPage(props: PageProps<"/painel">) {
       <AutoAtualizar ids={emAndamento} />
       <PageHeader eyebrow={greeting()} title="Vendas" actions={actions} />
       {alertBox}
-      <SaindoDe
-        key={JSON.stringify(origem)}
-        action={trocarOrigem}
-        back={href({})}
-        ativa={origem.provisoriaAtiva}
-        provisoria={origem.provisoria}
-      />
+      <SaindoDe action={trocarOrigem} back={href({})} {...origem} />
       <KpiStrip cols={4}>
         <Tile
           icon={Printer}

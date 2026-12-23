@@ -24,7 +24,7 @@ import {
   unmarkAvulsoDelivered,
 } from "@/lib/store/avulsos";
 import { markNfDelivered, unmarkNfDelivered } from "@/lib/store/fora-do-site";
-import { provisoriaSchema, usarPortoAlegre, usarProvisoria } from "@/lib/store/origem";
+import { provisoriaSchema, salvarOrigem } from "@/lib/store/origem";
 import { salvarResponsavel } from "@/lib/store/responsavel";
 import { adicionarCaixa, apagarCaixa, type Pessoa, type TipoCaixa } from "@/lib/caixas";
 import { adicionarIdeia, apagarIdeia, type Categoria } from "@/lib/ideias";
@@ -133,27 +133,23 @@ export async function marcarEntregue(form: FormData) {
   redirect(backTo(form));
 }
 
-/** "Saindo de": troca a origem dos envios por transportadora. */
+/** "Envios saindo de": Porto Alegre ou Xangri-lá. */
 export async function trocarOrigem(form: FormData) {
   if (!(await painelAuthed())) redirect("/painel");
-  const back = backTo(form);
-  if (form.get("origem") === "poa") {
-    await usarPortoAlegre();
-    redirect(back);
+  const origem = form.get("origem");
+  if (origem === "poa" || origem === "xangrila") {
+    // Primeira vez: o endereço vem do link e fica guardado.
+    const novo = form.has("rua")
+      ? provisoriaSchema.safeParse({
+          ...Object.fromEntries(form),
+          transportadoras: form.getAll("transportadoras"),
+        })
+      : null;
+    if (!novo || novo.success) await salvarOrigem(origem, novo?.data);
   }
-  const v = (k: string) => String(form.get(k) ?? "");
-  const parsed = provisoriaSchema.safeParse({
-    rua: v("rua"),
-    numero: v("numero"),
-    complemento: v("complemento"),
-    bairro: v("bairro"),
-    cidade: v("cidade"),
-    cep: v("cep"),
-    telefone: v("telefone"),
-    transportadoras: form.getAll("transportadoras"),
-  });
-  if (parsed.success) await usarProvisoria(parsed.data);
-  redirect(back);
+  // Vindo do link com #, o redirect sozinho mostrava a tela antiga.
+  revalidatePath("/painel");
+  redirect(backTo(form));
 }
 
 /** "Responsável pela entrega": quem vai levar o pedido (só um lembrete). */
