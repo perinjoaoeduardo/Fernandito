@@ -643,9 +643,11 @@ export async function usarNotaNova(orderId: string, numero: number) {
     const [f, order] = [await getFulfillment(orderId), await getOrder(orderId)];
     if (!f || !order || !precisaNotaNova(f)) return;
     try {
-      const lista = await bling<{ data: BlingNfe[] }>(`/nfe?tipo=1&numero=${numero}`);
+      // O filtro `numero` do Bling não acha "364" (a nota é "000364"): procura
+      // nas 100 mais recentes, que vêm primeiro.
+      const lista = await bling<{ data: BlingNfe[] }>("/nfe?tipo=1&limite=100&pagina=1");
       const achada = lista.data.find((n) => Number(n.numero) === numero);
-      if (!achada) throw new Error(`não achei a nota ${numero} no Bling`);
+      if (!achada) throw new Error(`não achei a nota ${numero} entre as 100 últimas do Bling`);
       const nfe = (
         await bling<{
           data: BlingNfe & { valorNota?: number; contato?: { numeroDocumento?: string } };
