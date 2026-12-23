@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { MapPin, X } from "lucide-react";
 import { TRANSPORTADORAS, type Transportadora } from "@/lib/transportadoras";
 import { btn } from "./ui";
@@ -17,6 +17,25 @@ type Provisoria = {
   transportadoras: Transportadora[];
 };
 
+/** Endereço que veio num link (`/painel#saindo-de?rua=…&transportadoras=Jadlog`).
+ * Fica depois do #, então nunca chega no servidor nem em log. */
+function doLink(): Provisoria | null {
+  const [nome, dados] = window.location.hash.slice(1).split("?");
+  if (nome !== "saindo-de" || !dados) return null;
+  const q = new URLSearchParams(dados);
+  const v = (k: string) => q.get(k) ?? "";
+  return {
+    rua: v("rua"),
+    numero: v("numero"),
+    complemento: v("complemento"),
+    bairro: v("bairro"),
+    cidade: v("cidade"),
+    cep: v("cep"),
+    telefone: v("telefone"),
+    transportadoras: TRANSPORTADORAS.filter((t) => q.getAll("transportadoras").includes(t)),
+  };
+}
+
 /**
  * De onde saem os envios por transportadora: Porto Alegre ou um endereço
  * provisório (ex.: a praia). Muda o frete do site e as etiquetas novas.
@@ -25,7 +44,7 @@ export function SaindoDe({
   action,
   back,
   ativa,
-  provisoria: p,
+  provisoria: salva,
 }: {
   action: (form: FormData) => Promise<void>;
   back: string;
@@ -35,7 +54,23 @@ export function SaindoDe({
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [outro, setOutro] = useState(ativa);
-  const [marcadas, setMarcadas] = useState<Transportadora[]>(p?.transportadoras ?? []);
+  const [marcadas, setMarcadas] = useState<Transportadora[]>(salva?.transportadoras ?? []);
+  const [link, setLink] = useState<Provisoria | null>(null);
+  const p = link ?? salva;
+
+  // Link com o endereço: abre a janela já preenchida; só vale depois do Salvar.
+  useEffect(() => {
+    const abrir = requestAnimationFrame(() => {
+      const veio = doLink();
+      if (!veio) return;
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      setLink(veio);
+      setMarcadas(veio.transportadoras);
+      setOutro(true);
+      ref.current?.showModal();
+    });
+    return () => cancelAnimationFrame(abrir);
+  }, []);
 
   const campo = (
     nome: string,
@@ -65,8 +100,8 @@ export function SaindoDe({
         <p className="flex items-center gap-2">
           <MapPin aria-hidden className="size-4 shrink-0" />
           <span>
-            Envios saindo de <b>{ativa && p ? p.cidade : "Porto Alegre"}</b>
-            {ativa && p && ` · ${p.transportadoras.join(", ")}`}
+            Envios saindo de <b>{ativa && salva ? salva.cidade : "Porto Alegre"}</b>
+            {ativa && salva && ` · ${salva.transportadoras.join(", ")}`}
           </span>
         </p>
         <button
@@ -85,7 +120,11 @@ export function SaindoDe({
           if (e.target === e.currentTarget) e.currentTarget.close();
         }}
       >
-        <form action={action} className="space-y-4 p-5 text-left text-sm">
+        <form
+          key={link ? "link" : "salva"}
+          action={action}
+          className="space-y-4 p-5 text-left text-sm"
+        >
           <input type="hidden" name="back" value={back} />
           <div className="flex items-start justify-between gap-3">
             <h2 id={titleId} className="text-base font-semibold">
