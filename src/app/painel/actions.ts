@@ -24,6 +24,7 @@ import {
   unmarkAvulsoDelivered,
 } from "@/lib/store/avulsos";
 import { markNfDelivered, unmarkNfDelivered } from "@/lib/store/fora-do-site";
+import { provisoriaSchema, usarPortoAlegre, usarProvisoria } from "@/lib/store/origem";
 import { salvarResponsavel } from "@/lib/store/responsavel";
 import { adicionarCaixa, apagarCaixa, type Pessoa, type TipoCaixa } from "@/lib/caixas";
 import { adicionarIdeia, apagarIdeia, type Categoria } from "@/lib/ideias";
@@ -130,6 +131,29 @@ export async function marcarEntregue(form: FormData) {
   else if (!(await markAvulsoDelivered(id))) await markLocalDelivered(id);
   // Volta pra mesma lista (filtro, busca e página) em que a pessoa estava.
   redirect(backTo(form));
+}
+
+/** "Saindo de": troca a origem dos envios por transportadora. */
+export async function trocarOrigem(form: FormData) {
+  if (!(await painelAuthed())) redirect("/painel");
+  const back = backTo(form);
+  if (form.get("origem") === "poa") {
+    await usarPortoAlegre();
+    redirect(back);
+  }
+  const v = (k: string) => String(form.get(k) ?? "");
+  const parsed = provisoriaSchema.safeParse({
+    rua: v("rua"),
+    numero: v("numero"),
+    complemento: v("complemento"),
+    bairro: v("bairro"),
+    cidade: v("cidade"),
+    cep: v("cep"),
+    telefone: v("telefone"),
+    transportadoras: form.getAll("transportadoras"),
+  });
+  if (parsed.success) await usarProvisoria(parsed.data);
+  redirect(back);
 }
 
 /** "Responsável pela entrega": quem vai levar o pedido (só um lembrete). */

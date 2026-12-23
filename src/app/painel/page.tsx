@@ -46,6 +46,7 @@ import {
   enviarPeloCorreio,
   marcarEntregue,
   definirResponsavel,
+  trocarOrigem,
   desmarcarEntregue,
   entregarEmMaos,
   cancelarTeste,
@@ -66,6 +67,8 @@ import { SearchBox } from "./SearchBox";
 import { EtiquetaNova } from "./EtiquetaNova";
 import { ConfirmarEntrega } from "./ConfirmarEntrega";
 import { EntregarEmMaos } from "./EntregarEmMaos";
+import { SaindoDe } from "./SaindoDe";
+import { lerOrigem } from "@/lib/store/origem";
 import { ResponsavelEntrega } from "./ResponsavelEntrega";
 import { lerResponsaveis, RESPONSAVEIS } from "@/lib/store/responsavel";
 import { AutoAtualizar } from "./AutoAtualizar";
@@ -838,10 +841,11 @@ export default async function PainelPage(props: PageProps<"/painel">) {
     })),
   ];
 
-  const [stockMap, alertsRaw, siteLeft] = await Promise.all([
+  const [stockMap, alertsRaw, siteLeft, origem] = await Promise.all([
     cachedBlingStock(ESTOQUE.map((p) => p.sku)),
     kvSMembers("loja:alertas"),
     stockRemaining(KIT_SKU).catch(() => null),
+    lerOrigem(),
   ]);
   // Kit. A conta vem dos contadores do site (anda junto com a compra; o Bling
   // só baixa depois da nota):
@@ -1198,6 +1202,13 @@ export default async function PainelPage(props: PageProps<"/painel">) {
       <AutoAtualizar ids={emAndamento} />
       <PageHeader eyebrow={greeting()} title="Vendas" actions={actions} />
       {alertBox}
+      <SaindoDe
+        key={JSON.stringify(origem)}
+        action={trocarOrigem}
+        back={href({})}
+        ativa={origem.provisoriaAtiva}
+        provisoria={origem.provisoria}
+      />
       <KpiStrip cols={4}>
         <Tile
           icon={Printer}

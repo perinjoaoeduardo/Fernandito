@@ -1,4 +1,10 @@
 import "server-only";
+import { origemProvisoria } from "@/lib/store/origem";
+import {
+  TRANSPORTADORAS,
+  transportadoraLiberada,
+  type Transportadora,
+} from "@/lib/transportadoras";
 import { createHash } from "node:crypto";
 import type { ShippingItem, ShippingOption } from "@/lib/shipping";
 import { IS_PRODUCTION, kvGet, kvReleaseLock, kvSet, kvSetNX } from "@/lib/store/kv";
@@ -134,17 +140,9 @@ export const ORIGIN_CEP = (process.env.MELHOR_ENVIO_CEP_ORIGEM?.trim() || "90430
   "",
 );
 const CACHE_SECONDS = 60 * 60;
-/** Transportadoras do checkout (nome da empresa no Melhor Envio). Postam no
- * ponto Pegaki (Av. Benjamin Constant, 917, escolhido no painel do Melhor
- * Envio, 20/10). Correios não: não levam bebida alcoólica. LATAM Cargo saiu
- * em 22/12/2026 (problemas repetidos com os envios). */
-export const ALLOWED_CARRIERS = ["Jadlog", "J&T Express", "Loggi"];
-// O nome varia no Melhor Envio ("JeT", "J&T"...): compara assim.
-const CARRIER_MATCH = [/jadlog/i, /j\s*(&|e)\s*t/i, /loggi/i];
-
 /** A transportadora é uma das liberadas? */
 export function isAllowedCarrier(name: string | undefined) {
-  return Boolean(name && CARRIER_MATCH.some((re) => re.test(name)));
+  return transportadoraLiberada(name);
 }
 // Mostra no máximo as N opções mais baratas.
 const MAX_OPTIONS = 4;
@@ -160,14 +158,31 @@ type MeService = {
   company?: { name?: string };
 };
 
+/** De onde a cotação sai: Porto Alegre ou o endereço provisório do painel. */
+async function origemDoFrete() {
+  const p = await origemProvisoria();
+  return p
+    ? { cep: p.cep, transportadoras: p.transportadoras }
+    : { cep: ORIGIN_CEP, transportadoras: TRANSPORTADORAS };
+}
+
 export async function quoteMelhorEnvio(
   destinationCep: string,
   items: ShippingItem[],
 ): Promise<ShippingOption[]> {
   const cep = destinationCep.replace(/\D/g, "");
   const token = await meToken();
+  const origem = await origemDoFrete();
   const cacheKey = `frete:${createHash("sha1")
-    .update(JSON.stringify({ cep, items, origin: ORIGIN_CEP, real: Boolean(token) }))
+    .update(
+      JSON.stringify({
+        cep,
+        items,
+        origin: origem.cep,
+        carriers: origem.transportadoras,
+        real: Boolean(token),
+      }),
+    )
     .digest("hex")}`;
   try {
     const cached = await kvGet(cacheKey);
@@ -177,7 +192,7 @@ export async function quoteMelhorEnvio(
   }
 
   let options: ShippingOption[];
-  if (token) options = await quoteReal(cep, items, token);
+  if (token) options = await quoteReal(cep, items, token, origem);
   else if (!IS_PRODUCTION) options = quoteMock(cep, items);
   else throw new Error("Melhor Envio não configurado (MELHOR_ENVIO_TOKEN)");
 
@@ -199,6 +214,7 @@ export async function quoteMelhorEnvio(
 export async function quoteAllMelhorEnvio(destinationCep: string, items: ShippingItem[]) {
   const token = await meToken();
   if (!token) throw new Error("Melhor Envio não configurado (MELHOR_ENVIO_TOKEN)");
+  const origem = await origemDoFrete();
   const response = await fetch(`${BASE}/api/v2/me/shipment/calculate`, {
     method: "POST",
     headers: {
@@ -208,7 +224,7 @@ export async function quoteAllMelhorEnvio(destinationCep: string, items: Shippin
       "User-Agent": USER_AGENT,
     },
     body: JSON.stringify({
-      from: { postal_code: ORIGIN_CEP },
+      from: { postal_code: origem.cep },
       to: { postal_code: destinationCep.replace(/\D/g, "") },
       products: items.map((item, index) => ({
         id: String(index + 1),
@@ -235,7 +251,7 @@ export async function quoteAllMelhorEnvio(destinationCep: string, items: Shippin
         transportadora: `${s.company?.name ?? "?"} ${s.name}`.trim(),
         preco: price ? Number(price).toFixed(2) : null,
         prazo: days ? `${days.min}-${days.max} dias úteis` : null,
-        liberada: isAllowedCarrier(s.company?.name),
+        liberada: transportadoraLiberada(s.company?.name, origem.transportadoras),
         indisponivel: s.error ?? null,
       };
     })
@@ -246,6 +262,7 @@ async function quoteReal(
   cep: string,
   items: ShippingItem[],
   token: string,
+  origem: { cep: string; transportadoras: readonly Transportadora[] },
 ): Promise<ShippingOption[]> {
   const response = await fetch(`${BASE}/api/v2/me/shipment/calculate`, {
     method: "POST",
@@ -256,7 +273,7 @@ async function quoteReal(
       "User-Agent": USER_AGENT,
     },
     body: JSON.stringify({
-      from: { postal_code: ORIGIN_CEP },
+      from: { postal_code: origem.cep },
       to: { postal_code: cep },
       products: items.map((item, index) => ({
         id: String(index + 1),
@@ -276,7 +293,7 @@ async function quoteReal(
   const services = (await response.json()) as MeService[];
   return services
     .filter((s) => !s.error && (s.custom_price ?? s.price))
-    .filter((s) => isAllowedCarrier(s.company?.name))
+    .filter((s) => transportadoraLiberada(s.company?.name, origem.transportadoras))
     .map((s) => {
       const days = s.custom_delivery_range ?? s.delivery_range ?? { min: 0, max: 0 };
       return {

@@ -1,5 +1,7 @@
 import "server-only";
-import { BASE, meToken, USER_AGENT, ORIGIN_CEP, isAllowedCarrier } from "@/lib/melhor-envio";
+import { BASE, meToken, USER_AGENT, ORIGIN_CEP } from "@/lib/melhor-envio";
+import { origemProvisoria, type Provisoria } from "@/lib/store/origem";
+import { transportadoraLiberada } from "@/lib/transportadoras";
 
 /**
  * Compra automática da etiqueta no Melhor Envio (API v2), paga com o SALDO
@@ -29,6 +31,22 @@ const SENDER = {
 };
 // Agência de postagem (opcional; sem ela vale a do painel: ponto Pegaki).
 const AGENCY = Number(process.env.ME_AGENCY_ID) || undefined;
+
+/** Remetente da etiqueta: a empresa, saindo de Porto Alegre ou do endereço
+ * provisório do painel (razão social, CNPJ e IE são sempre os mesmos). */
+function remetente(p: Provisoria | null) {
+  if (!p) return SENDER;
+  return {
+    ...SENDER,
+    phone: p.telefone || SENDER.phone,
+    address: p.rua,
+    number: p.numero,
+    complement: p.complemento,
+    district: p.bairro,
+    city: p.cidade,
+    postal_code: p.cep,
+  };
+}
 
 export class MeError extends Error {
   constructor(
@@ -207,8 +225,13 @@ export async function trackShipment(id: string): Promise<MeShipment> {
   return rank(merged.status) >= rank(base.status) ? { ...merged, carrier: base.carrier } : base;
 }
 
-/** Serviço liberado mais barato pro CEP (quando o pedido foi pela tabela fixa). */
-async function cheapestService(input: LabelInput): Promise<number> {
+/** Serviço liberado mais barato pro CEP (quando o pedido foi pela tabela fixa).
+ * `preferido` (o que a pessoa escolheu) vale se ainda atende desta origem. */
+async function cheapestService(
+  input: LabelInput,
+  p: Provisoria | null,
+  preferido?: number,
+): Promise<number> {
   const services = await me<
     {
       id: number;
@@ -218,18 +241,18 @@ async function cheapestService(input: LabelInput): Promise<number> {
       company?: { name?: string };
     }[]
   >("/shipment/calculate", {
-    from: { postal_code: ORIGIN_CEP },
+    from: { postal_code: p?.cep ?? ORIGIN_CEP },
     to: { postal_code: input.to.cep },
     products: [packageOf(input)],
     options: { receipt: false, own_hand: false },
   });
   const ok = services
     .filter((s) => !s.error && (s.custom_price ?? s.price))
-    .filter((s) => isAllowedCarrier(s.company?.name))
+    .filter((s) => transportadoraLiberada(s.company?.name, p?.transportadoras))
     .filter((s) => !input.avoidCarrier || !input.avoidCarrier.test(s.company?.name ?? ""))
     .sort((a, b) => Number(a.custom_price ?? a.price) - Number(b.custom_price ?? b.price));
   if (!ok[0]) throw new MeError("Nenhuma transportadora liberada atende esse CEP");
-  return ok[0].id;
+  return ok.find((s) => s.id === preferido)?.id ?? ok[0].id;
 }
 
 export type LabelInput = {
@@ -283,11 +306,18 @@ function packageOf(input: LabelInput) {
 /** Põe no carrinho (com a nota e a tag do pedido). Devolve o id do envio. */
 export async function addToCart(input: LabelInput): Promise<string> {
   const chosen = input.avoidCarrier ? undefined : /^me-(\d+)$/.exec(input.shippingId)?.[1];
-  const service = chosen ? Number(chosen) : await cheapestService(input);
+  const p = await origemProvisoria();
+  // Saindo do provisório, a transportadora escolhida pode não ter ponto lá:
+  // aí vai a mais barata das que têm (o cliente não paga diferença).
+  const service =
+    chosen && !p
+      ? Number(chosen)
+      : await cheapestService(input, p, chosen ? Number(chosen) : undefined);
   const created = await me<{ id: string }>("/cart", {
     service,
-    ...(AGENCY ? { agency: AGENCY } : {}),
-    from: SENDER,
+    // A agência fixa é a de Porto Alegre; no provisório vale a do painel deles.
+    ...(AGENCY && !p ? { agency: AGENCY } : {}),
+    from: remetente(p),
     to: {
       name: input.to.name,
       phone: input.to.phone,
