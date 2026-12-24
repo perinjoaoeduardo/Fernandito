@@ -154,7 +154,7 @@ const PRODUTOS = [
   {
     sku: "FERN-350",
     name: "Lata 350ml",
-    priceCents: 1599,
+    priceCents: 1490,
     latas: 1,
     unit: ["lata", "latas"],
     note: "Cada six pack usa 6 latas deste saldo",
