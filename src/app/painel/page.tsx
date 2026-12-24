@@ -145,7 +145,7 @@ const PRODUTOS = [
   {
     sku: "FERN-350-6",
     name: "Six pack",
-    priceCents: 9499,
+    priceCents: 8990,
     latas: 6,
     unit: ["pack", "packs"],
     note: "À venda no site · cada pack usa 6 latas",

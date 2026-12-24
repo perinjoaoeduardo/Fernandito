@@ -135,11 +135,8 @@ export const PRODUCTS: Product[] = [
     contentsTitle: "O que vem no pack",
     description: "6 latas de Fernandito, pronto pra abrir e dividir.",
     contents: [{ icon: "can", qty: "6", label: "latas 350ml" }],
-    // R$ 94,99 (igual ao cadastro no Bling).
-    priceCents: 9499,
-    // BLACK FRIDAY (27/11): R$ 79,90 até meia-noite de Brasília. Depois disso
-    // volta sozinho pros R$ 94,99 (pode apagar este bloco com calma).
-    promo: { priceCents: 7990, fim: "2026-11-28T00:00:00-03:00", selo: "Black Friday" },
+    // Igual ao cadastro no Bling (era R$ 94,99 até 24/12/2026).
+    priceCents: 8990,
     images: [
       {
         src: "/images/sixpack/sixpack-caixas.jpg",
